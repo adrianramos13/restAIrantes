@@ -40,7 +40,7 @@ function Navegacion() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={!!sesion}>
           <Stack.Screen name="(pestanas)" options={{ headerShown: false }} />
-          <Stack.Screen name="restaurante/[id]" options={{ title: '', presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="restaurante/[id]" options={{ title: '' }} />
           <Stack.Screen name="lugar/[id]" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="lista" options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="persona/[alias]" options={{ title: '' }} />
