@@ -453,20 +453,26 @@ def empezar_deslizar(lat: float | None = Query(None, ge=-90, le=90), lon: float 
     la de «De dónde eres» o, si no la tienes, la ubicación que mande la app."""
     if not bd.con_deslizar():
         raise HTTPException(404, "«Food match» todavía no está disponible.")
-    ahora = time.monotonic()
-    for correo in [c for c, m in _mazos.items() if m["hasta"] < ahora]:
-        _mazos.pop(correo, None)
-    mazo = _mazos.get(u["correo"])
-    if mazo is None:
-        perfil = bd.perfil_de(u["correo"]) or {}
-        zona = (perfil.get("zona_lat"), perfil.get("zona_lon"))
-        zona = zona if None not in zona else ((lat, lon) if lat is not None and lon is not None else None)
-        ctx = _contexto(bd, u["correo"], zona)
-        mazo = {"est": deslizar.empezar(ctx), "ctx": ctx, "cerrojo": threading.Lock()}
-        _mazos[u["correo"]] = mazo
-    mazo["hasta"] = ahora + SEG_MAZO
+    mazo = _mazo_de(bd, u["correo"], lat, lon)
     with mazo["cerrojo"]:
         return _cartas(mazo)
+
+
+def _mazo_de(bd, correo, lat=None, lon=None):
+    """Tu mazo en memoria o, si no hay (primera vez, caducado, API reiniciada), uno nuevo sin lo ya deslizado."""
+    ahora = time.monotonic()
+    for c in [c for c, m in _mazos.items() if m["hasta"] < ahora]:
+        _mazos.pop(c, None)
+    mazo = _mazos.get(correo)
+    if mazo is None:
+        perfil = bd.perfil_de(correo) or {}
+        zona = (perfil.get("zona_lat"), perfil.get("zona_lon"))
+        zona = zona if None not in zona else ((lat, lon) if lat is not None and lon is not None else None)
+        ctx = _contexto(bd, correo, zona)
+        mazo = {"est": deslizar.empezar(ctx), "ctx": ctx, "cerrojo": threading.Lock()}
+        _mazos[correo] = mazo
+    mazo["hasta"] = ahora + SEG_MAZO
+    return mazo
 
 
 class Decision(BaseModel):
@@ -475,12 +481,12 @@ class Decision(BaseModel):
 
 
 @rutas.post("/deslizar", dependencies=[Depends(limite("deslizar", 120, 60))])
-def decidir(d: Decision, u=Depends(usuario_actual)):
-    """Derecha (gusta: a tu lista) o izquierda. Devuelve las que quedan (con las nuevas si hacían falta)."""
-    mazo = _mazos.get(u["correo"])
-    if mazo is None:
-        raise HTTPException(409, "Ha pasado mucho rato: vuelve a abrir «Food match».")
-    mazo["hasta"] = time.monotonic() + SEG_MAZO
+def decidir(d: Decision, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    """Derecha (gusta: a tu lista) o izquierda. Devuelve las que quedan (con las nuevas si hacían falta). Si tu mazo
+    ya no está (media hora sin usarlo, API reiniciada), se hace otro: la decisión se guarda igual."""
+    if not bd.con_deslizar():
+        raise HTTPException(404, "«Food match» todavía no está disponible.")
+    mazo = _mazo_de(bd, u["correo"])
     with mazo["cerrojo"]:
         deslizar.decidir(mazo["est"], mazo["ctx"], d.id, d.gusta)
         return _cartas(mazo)

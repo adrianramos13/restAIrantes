@@ -52,7 +52,7 @@ function Fotos({ fotos }: { fotos: string[] }) {
   const [proporcion, setProporcion] = useState(1.5);   // st.image: la foto con su forma (se sabe al cargarla)
   if (fotos.length === 1) {
     return (
-      <Image source={fotos[0]} style={{ width: ancho, aspectRatio: proporcion, borderRadius: RADIO }} contentFit="cover"
+      <Image source={fotos[0]} alt="Foto del restaurante" style={{ width: ancho, aspectRatio: proporcion, borderRadius: RADIO }} contentFit="cover"
         onLoad={(e) => e.source.height && setProporcion(e.source.width / e.source.height)} />
     );
   }
@@ -61,7 +61,7 @@ function Fotos({ fotos }: { fotos: string[] }) {
       showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ borderRadius: RADIO }}>
       {fotos.map((url, n) => (
         <View key={url}>
-          <Image source={url} style={{ width: ancho, aspectRatio: 4 / 3, borderRadius: RADIO }} contentFit="cover" transition={150}
+          <Image source={url} alt={`Foto ${n + 1} de ${fotos.length}`} style={{ width: ancho, aspectRatio: 4 / 3, borderRadius: RADIO }} contentFit="cover" transition={150}
             accessibilityLabel={`Foto ${n + 1} de ${fotos.length}`} />
           <Text style={{ position: 'absolute', right: 8, bottom: 8, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999,
             overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.6)', color: '#fff', fontFamily: LETRA.normal, fontSize: 11.25 }}>
@@ -398,7 +398,7 @@ export default function FichaRestaurante() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 }}>
               {f.platos.map((x) => (
                 <Text key={x} style={{ paddingHorizontal: 3.75, borderRadius: 6, overflow: 'hidden', backgroundColor: 'rgba(255, 164, 33, 0.1)',
-                  color: c.texto === '#1F1A14' ? '#E2660C' : '#FFBD45', fontFamily: LETRA.normal, fontSize: TAM_PEQUENO, lineHeight: 21 }}>{x}</Text>
+                  color: c.texto === '#1F1A14' ? '#B23C0A' : '#FFBD45', fontFamily: LETRA.normal, fontSize: TAM_PEQUENO, lineHeight: 21 }}>{x}</Text>
               ))}
             </View>
           </View>

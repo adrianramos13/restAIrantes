@@ -29,7 +29,7 @@ function Pin({ p }: { p: PuntoMapa }) {
       <View style={{ position: 'absolute', left: 0, top: 0, width: 40, height: 40, borderRadius: 20, borderWidth: 3,
         borderColor: borde, overflow: 'hidden', backgroundColor: '#E6E6EA', alignItems: 'center', justifyContent: 'center',
         shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 2.5, shadowOffset: { width: 0, height: 1 }, elevation: 4 }}>
-        {p.foto ? <Image source={p.foto} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ fontSize: 20 }}>🍽️</Text>}
+        {p.foto ? <Image source={p.foto} alt={p.nombre} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ fontSize: 20 }}>🍽️</Text>}
       </View>
       <View style={{ position: 'absolute', left: 12, top: 38, width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8,
         borderTopWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: borde }} />

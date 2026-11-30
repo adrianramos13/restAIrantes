@@ -369,3 +369,23 @@ def test_abrir_en_la_app_solo_lleva_a_la_app(cliente):
     assert "dondecomemos://persona/ana_1" in cliente.get("/abrir/persona/ana_1").text
     assert cliente.get('/abrir/persona/a"b').status_code == 404
     assert cliente.get("/abrir/otra/1").status_code == 422
+
+
+def test_food_match_guarda_aunque_la_tarjeta_sea_de_un_mazo_anterior():
+    import deslizar
+    guardados, anadidos = [], []
+
+    class BD:
+        def guardar_deslizado(self, usuario, restaurante_id, gusta):
+            guardados.append((restaurante_id, gusta))
+
+        def anadir_a_lista(self, lista_id, restaurante_id):
+            anadidos.append(restaurante_id)
+
+    est = {"pendientes": [1], "vistos": {1}, "gustados": [], "descartados": [], "decisiones": 0, "lista": {"id": 7}}
+    ctx = {"bd": BD(), "usuario": YO, "al_cambiar_lista": lambda: None}
+    deslizar.decidir(est, ctx, 5, True)    # no está en este mazo (la API se reinició): se guarda igual
+    deslizar.decidir(est, ctx, 5, True)    # doble toque: no se repite
+    deslizar.decidir(est, ctx, 1, False)
+    assert guardados == [(5, True), (1, False)] and anadidos == [5]
+    assert est["pendientes"] == [] and {1, 5} <= est["vistos"]

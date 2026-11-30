@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 
 import { Icono } from '@/components/icono';
-import { ListaTarjetas, TarjetaRestaurante } from '@/components/tarjeta';
+import { MapaFotos } from '@/components/mapa_fotos';
+import { abrirFicha, ListaTarjetas, TarjetaRestaurante } from '@/components/tarjeta';
 import {
   Boton, Campo, Deslizador, Desplegable, Etiqueta, Info, Interruptor, Segmentado, SelectorMultiple, Texto,
 } from '@/components/ui';
@@ -97,6 +98,7 @@ export function ListaFiltrable({ de = 'lista' }: { de?: 'lista' | 'idos' }) {
   const [rango, setRango] = useState<Date[]>([]);
   const [orden, setOrden] = useState<Orden>('nota');
   const [mostrados, setMostrados] = useState(POR_PAGINA);
+  const [vista, setVista] = useState<'Lista' | 'Mapa'>('Lista');
   const [hoy] = useState(() => Date.now());
 
   const parametros = {
@@ -148,9 +150,25 @@ export function ListaFiltrable({ de = 'lista' }: { de?: 'lista' | 'idos' }) {
       </Desplegable>
       <Segmentado opciones={ordenes} elegidas={[orden]} alElegir={setOrden} etiqueta={(o) => nombres[o]} compacto />
       {lista.error ? <Info tipo="error">{lista.error}</Info> : null}
-      {r ? <Texto tipo="suave">{`${r.restaurantes.length} de ${r.total} restaurantes`}</Texto> : null}
+      {r ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Texto tipo="suave" style={{ flex: 1 }}>{`${r.restaurantes.length} de ${r.total} restaurantes`}</Texto>
+          <Segmentado opciones={['Lista', 'Mapa'] as const} elegidas={[vista]} alElegir={setVista} estirar={false} />
+        </View>
+      ) : null}
       {r && !r.restaurantes.length ? <Info>Ninguno cumple esos filtros.</Info> : null}
-      {top.length ? (
+      {vista === 'Mapa' && r?.restaurantes.length ? (
+        // todos los que cumplen los filtros (no solo los 20 de la lista); al tocar una foto, su ficha
+        // ponytail: sin agrupar en burbujas; con muchos cientos el mapa se llena de fotos
+        <>
+          <MapaFotos alTocar={(p) => { const t = r.restaurantes.find((x) => x.id === p.id); if (t) abrirFicha(t, plato.trim()); }}
+            puntos={r.restaurantes.filter((t) => t.lat !== null && t.lon !== null).map((t) => ({
+              id: t.id, nombre: t.nombre, lat: t.lat as number, lon: t.lon as number, foto: t.foto,
+            }))} />
+          <Texto tipo="suave">Toca una foto para ver la ficha.</Texto>
+        </>
+      ) : null}
+      {vista === 'Lista' && top.length ? (
         <ListaTarjetas>
           {top.map((t, i) => (
             <TarjetaRestaurante key={t.id} tarjeta={t} n={i + 1} plato={plato.trim()}
@@ -158,7 +176,7 @@ export function ListaFiltrable({ de = 'lista' }: { de?: 'lista' | 'idos' }) {
           ))}
         </ListaTarjetas>
       ) : null}
-      {r && r.restaurantes.length > top.length ? (
+      {vista === 'Lista' && r && r.restaurantes.length > top.length ? (
         <Boton texto={`Ver más (${r.restaurantes.length - top.length} restantes)`} alPulsar={() => setMostrados(mostrados + POR_PAGINA)} />
       ) : null}
     </>

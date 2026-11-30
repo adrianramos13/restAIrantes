@@ -124,9 +124,13 @@ def rellenar(est, ctx):
 
 def decidir(est, ctx, restaurante_id, gusta):
     """Guarda una decisión: en deslizados y, si te gusta, en tu lista (el aviso lo enseña el navegador)."""
-    if restaurante_id not in est["pendientes"]:   # repetida (doble toque) o de otra visita a la pantalla
+    if restaurante_id in est["gustados"] or restaurante_id in est["descartados"]:   # repetida (doble toque)
         return
-    est["pendientes"].remove(restaurante_id)
+    # Si no está entre las pendientes es de un mazo anterior (la API se reinició, caducó...): se guarda igual, para
+    # que no vuelva a salir nunca.
+    if restaurante_id in est["pendientes"]:
+        est["pendientes"].remove(restaurante_id)
+    est["vistos"].add(restaurante_id)
     (est["gustados"] if gusta else est["descartados"]).append(restaurante_id)
     est["decisiones"] += 1
     if est["decisiones"] % REORDENAR_CADA == 0:   # con lo que llevas deslizado, lo que queda se reordena

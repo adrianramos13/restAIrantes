@@ -22,7 +22,7 @@ function AvatarAjustes({ yo }: { yo: Yo }) {
     <Pressable accessibilityRole="button" accessibilityLabel="Tus ajustes" onPress={() => router.push('/ajustes')}>
       <View style={[estilos.circulo, { backgroundColor: c.primario }]}>
         <Text style={estilos.inicial}>{(yo.nombre.trim()[0] ?? '?').toUpperCase()}</Text>
-        {yo.foto ? <Image source={yo.foto} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+        {yo.foto ? <Image source={yo.foto} alt="Tu foto" style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
       </View>
       <View style={[estilos.engranaje, { backgroundColor: c.primario, borderColor: c.fondo }]}>
         <Icono nombre="ajustes" tam={16} color={c.fondo} />

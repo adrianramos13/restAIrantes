@@ -27,7 +27,7 @@ const ETIQUETA: Record<string, { color: 'green' | 'orange' | 'red' | 'gray'; ico
 };
 const COLORES_ETIQUETA = {
   green: { fondo: 'rgba(33, 195, 84, 0.1)', claro: '#158237', oscuro: '#5CE488' },
-  orange: { fondo: 'rgba(255, 164, 33, 0.1)', claro: '#E2660C', oscuro: '#FFBD45' },
+  orange: { fondo: 'rgba(255, 164, 33, 0.1)', claro: '#B23C0A', oscuro: '#FFBD45' },
   red: { fondo: 'rgba(255, 43, 43, 0.09)', claro: '#BD4043', oscuro: '#FF6C6C' },
   gray: { fondo: 'rgba(128, 132, 149, 0.1)', claro: '#555867', oscuro: '#BFC5D3' },
 };

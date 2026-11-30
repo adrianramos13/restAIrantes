@@ -268,6 +268,7 @@ export default function ComerHoy() {
       <Pantalla>
         {d ? <Portada fotos={portada.datos?.portada ?? []} momento={momento} subtitulo={SUBTITULO} /> : null}
         <Segmentado titulo="Buscar en" opciones={['Mi lista', 'Todos los restaurantes'] as const} elegidas={[fuente]}
+          etiqueta={(f) => (f === 'Mi lista' ? f : 'Todos')}   // «Todos los restaurantes» no cabe en un móvil de 375 px
           alElegir={(f) => { setFuente(f); setCocina(CUALQUIERA); }} />
         {d?.food_match ? <Boton texto="Food match" icono="swipe" alPulsar={() => router.push('/match')} /> : null}
         {listaVacia ? (

@@ -66,7 +66,7 @@ export function Diario({ grupos, puestos = false, alTocar }: Props) {
               </View>
               <View style={[estilos.foto, { backgroundColor: c.primario }]}>
                 <Text style={estilos.inicial}>{(r.nombre.trim()[0] ?? '?').toUpperCase()}</Text>
-                {r.foto ? <Image source={r.foto} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+                {r.foto ? <Image source={r.foto} alt="" style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               </View>
               <View style={estilos.info}>
                 <Text style={[estilos.nombre, { color: c.texto }]}>

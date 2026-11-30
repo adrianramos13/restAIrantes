@@ -74,7 +74,7 @@ function Foto({ yo, alCambiar }: { yo: Yo; alCambiar: () => void }) {
         <Pressable accessibilityRole="button" accessibilityLabel="Cambiar tu foto de perfil" onPress={elegir} disabled={ocupado}>
           <View style={[estilos.circulo, { backgroundColor: c.primario }]}>
             <Text style={estilos.inicial}>{(yo.nombre.trim()[0] ?? '?').toUpperCase()}</Text>
-            {yo.foto ? <Image source={yo.foto} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+            {yo.foto ? <Image source={yo.foto} alt="Tu foto" style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
             {ocupado ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center' }]}><Cargando /></View> : null}
           </View>
           <View style={[estilos.camara, { backgroundColor: c.primario, borderColor: c.fondo }]}>

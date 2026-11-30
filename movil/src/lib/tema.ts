@@ -3,11 +3,11 @@
 import { useColorScheme } from 'react-native';
 
 const CLARO = {
-  primario: '#C2410C',
+  primario: '#B23C0A',          // algo más oscuro que el de Streamlit (#C2410C): contraste AA sobre su tinte
   fondo: '#FBF7F2',          // backgroundColor
   fondo2: '#F3ECE3',         // secondaryBackgroundColor (tarjetas de las listas)
   texto: '#1F1A14',
-  textoSuave: 'rgba(31, 26, 20, 0.6)',   // st.caption
+  textoSuave: 'rgba(31, 26, 20, 0.68)',   // st.caption (0,6), algo más oscuro: contraste AA
   borde: '#E9E1D6',
   enlace: '#9A3412',
   sobrePrimario: '#FFFFFF',

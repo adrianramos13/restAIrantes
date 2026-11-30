@@ -31,15 +31,13 @@ interface PantallaProps {
   conCabecera?: boolean;   // dentro de una pantalla con barra de título (no hace falta dejar la zona de la hora)
   fondo?: string;          // otro fondo (la ficha abierta desde la valoración de otro)
   margen?: number;         // a los lados (las ventanas, st.dialog: 22,5)
-  desplazable?: boolean;   // false mientras se arrastra algo dentro (Food match), para que el scroll no se lo quite
 }
 
-export function Pantalla({ children, recargando = false, alRecargar, conCabecera = false, fondo, margen, desplazable = true }: PantallaProps) {
+export function Pantalla({ children, recargando = false, alRecargar, conCabecera = false, fondo, margen }: PantallaProps) {
   const c = useColores();
   const zona = useSafeAreaInsets();
   return (
     <ScrollView
-      scrollEnabled={desplazable}
       style={{ backgroundColor: fondo ?? c.fondo }}
       contentContainerStyle={[estilos.pantalla, { paddingTop: conCabecera ? ESPACIO : zona.top + ESPACIO },
         margen !== undefined && { paddingHorizontal: margen }]}
@@ -166,6 +164,7 @@ export function Campo({ etiqueta, ayuda, icono, style, ...resto }: CampoProps) {
       <View style={[estilos.cajaCampo, { backgroundColor: c.fondo2, borderColor: enfocado ? c.primario : c.borde, paddingLeft: icono ? 7.5 : 0 }]}>
         {icono ? <Icono nombre={icono} tam={15} color={c.textoSuave} /> : null}
         <TextInput
+          accessibilityLabel={etiqueta}   // que el lector diga «Nombre» y no solo «campo de texto»
           placeholderTextColor={c.textoSuave}
           onFocus={() => setEnfocado(true)}
           onBlur={() => setEnfocado(false)}
@@ -218,7 +217,7 @@ export function Segmentado<T extends string | number>({
             <Pressable
               key={String(opcion)}
               accessibilityRole="radio"
-              accessibilityState={{ selected: elegida }}
+              aria-checked={elegida}
               onPress={() => alElegir(opcion)}
               style={[estilos.segmento, estirar && { flex: 1, minWidth: 0 }, compacto && { paddingHorizontal: 6 }, {
                 backgroundColor: elegida ? c.elegido : c.fondo,
@@ -251,7 +250,7 @@ export function Chips<T extends string | number>({ opciones, elegidas, alElegir,
             <Pressable
               key={String(opcion)}
               accessibilityRole="button"
-              accessibilityState={{ selected: elegida }}
+              aria-pressed={elegida}
               onPress={() => alElegir(opcion)}
               style={[estilos.chip, { backgroundColor: elegida ? c.elegido : c.fondo, borderColor: elegida ? c.primario : c.borde }]}>
               <Text style={[estilos.textoOpcion, { color: elegida ? c.primario : c.texto }]}>
@@ -316,7 +315,8 @@ export function Deslizador({ titulo, min, max, paso, valor, alCambiar, formato, 
         onLayout={(e: LayoutChangeEvent) => setAncho(e.nativeEvent.layout.width)}
         accessibilityRole="adjustable"
         accessibilityLabel={titulo}
-        accessibilityValue={{ text: valor.map(formato).join(' – ') }}
+        accessibilityValue={{ min, max, now: valor[0], text: valor.map(formato).join(' – ') }}
+        aria-valuemin={min} aria-valuemax={max} aria-valuenow={valor[0]} aria-valuetext={valor.map(formato).join(' – ')}
         onAccessibilityAction={(e) => {
           const ultimo = valor[valor.length - 1];
           const otro = e.nativeEvent.actionName === 'increment' ? Math.min(max, ultimo + paso) : Math.max(valor[0], ultimo - paso);

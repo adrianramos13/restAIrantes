@@ -46,7 +46,7 @@ function Cinta({ fotos, sinMargen = false }: { fotos: string[]; sinMargen?: bool
     <View style={[estilos.cinta, sinMargen && { marginBottom: 0 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[estilos.pista, { transform: [{ translateX: x }] }]}>
         {[...fotos, ...fotos].map((f, i) => (
-          <Image key={i} source={f} contentFit="cover"
+          <Image key={i} source={f} alt="" contentFit="cover"
             style={[estilos.foto, i % 2 === 1 && { transform: [{ translateY: 10 }] }]} />
         ))}
       </Animated.View>

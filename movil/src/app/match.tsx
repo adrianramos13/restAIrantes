@@ -9,10 +9,11 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   Animated, Modal, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import MapView, { Marker } from '@/components/mapa';
-import { Boton, Cargando, Info, Pantalla, Texto } from '@/components/ui';
+import { Boton, Cargando, Info, Texto } from '@/components/ui';
 import { api, CartaMatch, mensaje, Mazo } from '@/lib/api';
 import { cogerMazo } from '@/lib/mazo';
 import { LETRA, useColores } from '@/lib/tema';
@@ -23,6 +24,8 @@ const TOQUE_PX = 8;      // moverse menos al soltar = tocar la foto (pasa a la s
 const ANADIDO_MS = 4000; // lo que dura «Añadido a tu lista»
 const MAPA_MS = 400;     // el mapa pequeño se monta un poco después: montarlo a la vez que la tarjeta da tirones
 const PRECARGAR = 4;     // tarjetas cuyas fotos se bajan antes de que salgan
+const ZOOM_PEQUENO = 0.012;  // grados que abarca el mapa de la esquina: ~1 km, el barrio
+const ZOOM_GRANDE = 0.005;   // ampliado: las calles de alrededor
 
 const fotosDe = (t: CartaMatch) => (t.fotos.length ? t.fotos : t.foto ? [t.foto] : []);
 
@@ -69,13 +72,15 @@ function Carta({ carta: r, arriba = false, si, no, conMapa = true }: CartaProps)
     return () => clearTimeout(t);
   }, [arriba]);
   const hayMapa = conMapa && arriba && mapaListo && r.lat !== null && r.lon !== null;
+  const delta = mapaGrande ? ZOOM_GRANDE : ZOOM_PEQUENO;
+  const zonaMapa = { latitude: r.lat ?? 0, longitude: r.lon ?? 0, latitudeDelta: delta, longitudeDelta: delta };
 
   return (
     <View style={[estilos.tarjeta, { backgroundColor: c.fondo2, borderColor: c.borde }]} onLayout={(e) => setAncho(e.nativeEvent.layout.width)}>
       {fotos.length ? (
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={fotos.length > 1 ? `Foto ${actual + 1} de ${fotos.length}` : r.nombre}
           onPress={(e) => fotos.length > 1 && setActual((actual + (e.nativeEvent.locationX < ancho / 3 ? -1 : 1) + fotos.length) % fotos.length)}>
-          <Image source={fotos[actual]} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} />
+          <Image source={fotos[actual]} alt={`Foto de ${r.nombre}`} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} />
         </Pressable>
       ) : (
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: c.primario, opacity: 0.85 }]}>
@@ -89,8 +94,9 @@ function Carta({ carta: r, arriba = false, si, no, conMapa = true }: CartaProps)
       ) : null}
       {hayMapa ? (
         <View style={mapaGrande ? [StyleSheet.absoluteFill, { bottom: 56 }] : estilos.mapa}>
+          {/* initialRegion además de region: en iOS, sin ella el mapa arranca enseñando toda la península */}
           <MapView style={{ flex: 1 }} scrollEnabled={mapaGrande} zoomEnabled={mapaGrande} pitchEnabled={false} rotateEnabled={false}
-            region={{ latitude: r.lat as number, longitude: r.lon as number, latitudeDelta: mapaGrande ? 0.006 : 0.03, longitudeDelta: mapaGrande ? 0.006 : 0.03 }}>
+            initialRegion={zonaMapa} region={zonaMapa}>
             <Marker coordinate={{ latitude: r.lat as number, longitude: r.lon as number }} pinColor="#DC2626" />
           </MapView>
           {mapaGrande ? (
@@ -150,7 +156,7 @@ function Anadido({ carta, alCerrar }: { carta: CartaMatch; alCerrar: () => void 
                   <View key={p.nombre} style={{ alignItems: 'center', gap: 4, maxWidth: 88 }}>
                     <View style={[estilos.avatar, { backgroundColor: p.color, borderColor: c.fondo }]}>
                       <Text style={{ fontFamily: LETRA.negrita, fontSize: 24, color: '#fff' }}>{p.inicial}</Text>
-                      {p.foto ? <Image source={p.foto} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+                      {p.foto ? <Image source={p.foto} alt="" style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
                     </View>
                     <Text style={{ fontFamily: LETRA.normal, fontSize: 12, color: c.texto }} numberOfLines={1}>{p.nombre}</Text>
                   </View>
@@ -172,23 +178,26 @@ function Anadido({ carta, alCerrar }: { carta: CartaMatch; alCerrar: () => void 
 
 export default function FoodMatch() {
   const c = useColores();
-  const { height } = useWindowDimensions();
+  const zona = useSafeAreaInsets();
   const [cartas, setCartas] = useState<CartaMatch[] | null>(null);
   const [fin, setFin] = useState(false);
   const [conZona, setConZona] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [anadida, setAnadida] = useState<CartaMatch | null>(null);
-  const [decididas, setDecididas] = useState<number[]>([]);   // ya deslizadas aunque la API aún no haya contestado
+  // ya deslizadas aunque la API aún no haya contestado: una respuesta que llega tarde no las vuelve a traer
+  const [decididas] = useState(() => new Set<number>());
   const [pos] = useState(() => new Animated.Value(0));
 
-  function aplicar(m: Mazo, yaDecididas: number[]) {
-    setCartas(m.tarjetas.filter((t) => !yaDecididas.includes(t.id)));
+  function aplicar(m: Mazo) {
+    setCartas(m.tarjetas.filter((t) => !decididas.has(t.id)));
     setFin(m.fin);
     setConZona(m.con_zona);
   }
 
   useEffect(() => {
-    cogerMazo().then((m) => aplicar(m, [])).catch((e: unknown) => setError(mensaje(e)));
+    cogerMazo()
+      .then((m) => { setCartas(m.tarjetas); setFin(m.fin); setConZona(m.con_zona); })   // al abrir aún no hay decididas
+      .catch((e: unknown) => setError(mensaje(e)));
   }, []);
 
   // las fotos de las próximas tarjetas, ya bajadas cuando les toque
@@ -202,12 +211,11 @@ export default function FoodMatch() {
   async function decidir(gusta: boolean) {
     const primera = cartas?.[0];
     if (!primera) return;
-    const ahora = [...decididas, primera.id];
-    setDecididas(ahora);
+    decididas.add(primera.id);
     setCartas((antes) => (antes ?? []).filter((t) => t.id !== primera.id));
     if (gusta) setAnadida(primera);
     try {
-      aplicar(await api<Mazo>('POST', '/deslizar', { id: primera.id, gusta }), ahora);
+      aplicar(await api<Mazo>('POST', '/deslizar', { id: primera.id, gusta }));
       if (gusta) olvidarVisitados();
     } catch {
       setError('No se ha podido guardar ahora mismo. Prueba en un momento.');
@@ -218,20 +226,17 @@ export default function FoodMatch() {
     Animated.timing(pos, { toValue: gusta ? 600 : -600, duration: 250, useNativeDriver: true }).start(() => decidir(gusta));
   }
 
-  const [arrastrando, setArrastrando] = useState(false);
   const volver = () => Animated.spring(pos, { toValue: 0, useNativeDriver: true }).start();   // vuelve a su sitio
   const arrastre = PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > TOQUE_PX && Math.abs(g.dx) > Math.abs(g.dy),
-    onPanResponderGrant: () => setArrastrando(true),
     onPanResponderMove: (_, g) => pos.setValue(g.dx),
     onPanResponderTerminationRequest: () => false,   // una vez cogida, el scroll de la pantalla no se la lleva
     onPanResponderRelease: (_, g) => {
-      setArrastrando(false);
       if (Math.abs(g.dx) >= UMBRAL_PX) irse(g.dx > 0);
       else volver();
     },
-    onPanResponderTerminate: () => { setArrastrando(false); volver(); },
+    onPanResponderTerminate: volver,
   });
   const giro = pos.interpolate({ inputRange: [-180, 0, 180], outputRange: ['-10deg', '0deg', '10deg'] });
   const si = pos.interpolate({ inputRange: [0, UMBRAL_PX], outputRange: [0, 1], extrapolate: 'clamp' });
@@ -239,50 +244,48 @@ export default function FoodMatch() {
 
   const primera = cartas?.[0];
   const segunda = cartas?.[1];
-  const altoMazo = Math.max(280, height - 440);
   return (
-    <View style={{ flex: 1, backgroundColor: c.fondo }}>
-      <Pantalla desplazable={!arrastrando}>
+    // toda la pantalla, como Tinder: arriba «Volver» y el título; la tarjeta ocupa todo el hueco; abajo ✕ y ♥
+    <View style={{ flex: 1, backgroundColor: c.fondo, paddingTop: zona.top + 4, paddingBottom: zona.bottom + 8, paddingHorizontal: 12, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Boton texto="Volver" tipo="texto" icono="arrow_back" ancho="contenido" alPulsar={() => router.back()} />
-        <Texto tipo="subtitulo">Food match</Texto>
-        <Texto tipo="suave">
-          {`Desliza a la derecha lo que te guste (se añade a tu lista) y a la izquierda lo que no. ${conZona
-            ? 'Salen sitios de tu zona y de Madrid.'
-            : 'Salen sitios de Madrid: pon «De dónde eres» en tus ajustes para ver también los de tu zona.'}`}
-        </Texto>
-        {error ? <Info tipo="error">{error}</Info> : null}
-        {cartas === null && !error ? <Cargando /> : null}
-        {cartas !== null && !primera ? (
-          fin ? <Info>¡Has visto todos los restaurantes que tenemos! Cada día se analizan sitios nuevos: vuelve en unos días.</Info> : <Cargando />
-        ) : null}
-        {primera ? (
-          <View style={{ alignItems: 'center', gap: 14 }}>
-            <View style={{ width: '100%', maxWidth: 420, aspectRatio: 3 / 4, maxHeight: altoMazo, minHeight: 280 }}>
-              {/* las dos con su id como clave y en el mismo sitio: la de debajo, al subir, no se vuelve a montar */}
-              {(segunda ? [segunda, primera] : [primera]).map((t) => (t === primera ? (
-                <Animated.View key={t.id} {...arrastre.panHandlers}
-                  style={[StyleSheet.absoluteFill, { transform: [{ translateX: pos }, { rotate: giro }] }]}>
-                  <Carta carta={t} arriba si={si} no={no} />
-                </Animated.View>
-              ) : (
-                <Animated.View key={t.id} style={[StyleSheet.absoluteFill, { transform: [{ scale: 0.96 }, { translateY: 10 }] }]}>
-                  <Carta carta={t} />
-                </Animated.View>
-              )))}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 28 }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="No me gusta" onPress={() => irse(false)}
-                style={({ pressed }) => [estilos.botonRedondo, { backgroundColor: c.fondo2, borderColor: '#DC2626', transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
-                <Text style={{ fontSize: 28, fontFamily: LETRA.negrita, color: '#DC2626' }}>✕</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Me gusta: añadir a mi lista" onPress={() => irse(true)}
-                style={({ pressed }) => [estilos.botonRedondo, { backgroundColor: c.fondo2, borderColor: '#16A34A', transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
-                <Text style={{ fontSize: 28, fontFamily: LETRA.negrita, color: '#16A34A' }}>♥</Text>
-              </Pressable>
-            </View>
+        <Text style={{ flex: 1, fontFamily: LETRA.titulo, fontSize: 22, color: c.texto }}>Food match</Text>
+      </View>
+      {!conZona ? (
+        <Texto tipo="suave">Salen sitios de Madrid: pon «De dónde eres» en tus ajustes para ver también los de tu zona.</Texto>
+      ) : null}
+      {error ? <Info tipo="error">{error}</Info> : null}
+      {cartas === null && !error ? <Cargando /> : null}
+      {cartas !== null && !primera ? (
+        fin ? <Info>¡Has visto todos los restaurantes que tenemos! Cada día se analizan sitios nuevos: vuelve en unos días.</Info> : <Cargando />
+      ) : null}
+      {primera ? (
+        <>
+          <View style={{ flex: 1 }}>
+            {/* las dos con su id como clave y en el mismo sitio: la de debajo, al subir, no se vuelve a montar */}
+            {(segunda ? [segunda, primera] : [primera]).map((t) => (t === primera ? (
+              <Animated.View key={t.id} {...arrastre.panHandlers}
+                style={[StyleSheet.absoluteFill, { transform: [{ translateX: pos }, { rotate: giro }] }]}>
+                <Carta carta={t} arriba si={si} no={no} />
+              </Animated.View>
+            ) : (
+              <Animated.View key={t.id} style={[StyleSheet.absoluteFill, { transform: [{ scale: 0.96 }, { translateY: 10 }] }]}>
+                <Carta carta={t} />
+              </Animated.View>
+            )))}
           </View>
-        ) : null}
-      </Pantalla>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 28 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="No me gusta" onPress={() => irse(false)}
+              style={({ pressed }) => [estilos.botonRedondo, { backgroundColor: c.fondo2, borderColor: '#DC2626', transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+              <Text style={{ fontSize: 28, fontFamily: LETRA.negrita, color: '#DC2626' }}>✕</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Me gusta: añadir a mi lista" onPress={() => irse(true)}
+              style={({ pressed }) => [estilos.botonRedondo, { backgroundColor: c.fondo2, borderColor: '#16A34A', transform: [{ scale: pressed ? 0.92 : 1 }] }]}>
+              <Text style={{ fontSize: 28, fontFamily: LETRA.negrita, color: '#16A34A' }}>♥</Text>
+            </Pressable>
+          </View>
+        </>
+      ) : null}
       {anadida ? <Anadido carta={anadida} alCerrar={() => setAnadida(null)} /> : null}
     </View>
   );

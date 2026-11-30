@@ -87,7 +87,7 @@ export function TarjetaLista({ item: r, alTocar, variante = 'normal' }: PropsLis
   const verde: [string, string] = oscuro ? ['#14532D', '#DCFCE7'] : ['#DCFCE7', '#14532D'];
   const fotoEstilo = [estilos.foto, carrusel && estilos.fotoCarrusel, poster && estilos.fotoPoster];
   const foto = r.foto ? (
-    <Image source={r.foto} style={fotoEstilo} contentFit="cover" transition={150} />
+    <Image source={r.foto} alt="" style={fotoEstilo} contentFit="cover" transition={150} />
   ) : (
     <View style={[fotoEstilo, estilos.inicial, r.icono ? { backgroundColor: c.borde } : { backgroundColor: c.primario, opacity: 0.85 }]}>
       <Text style={r.icono ? { fontSize: 36 } : [estilos.textoInicial, { color: c.fondo }]}>
@@ -176,7 +176,7 @@ export function abrirFicha(t: Tarjeta, plato?: string, transporte?: 'En coche' |
   router.push({ pathname: '/restaurante/[id]', params: {
     id: String(t.id), plato: plato ?? '',
     // de una búsqueda: el tiempo de viaje y el modo para «Cómo llegar»
-    ...(transporte && t.minutos !== undefined ? { transporte, minutos: String(Math.round(t.minutos)) } : {}),
+    ...(transporte && t.minutos !== undefined ? { transporte, minutos: String(Math.max(1, Math.round(t.minutos))) } : {}),
     ...(v?.fecha ? { quien: v.quien ?? 'Tú', vnota: v.nota !== null ? String(v.nota) : '', vcomentario: v.comentario ?? '', vfecha: v.fecha } : {}),
   } });
 }
@@ -185,7 +185,7 @@ export function abrirFicha(t: Tarjeta, plato?: string, transporte?: 'En coche' |
 export function TarjetaRestaurante({ tarjeta: t, n, transporte, plato, variante = 'normal', alTocar, cuando }: Props) {
   const visitados = useVisitados();
   let meta = `${t.precio ?? 'Precio ?'} · ${resumenValoracion(t)}`;
-  if (transporte && t.minutos !== undefined) meta += ` · ${transporte === 'En coche' ? '🚗' : '🚶'} ${Math.round(t.minutos)}'`;
+  if (transporte && t.minutos !== undefined) meta += ` · ${transporte === 'En coche' ? '🚗' : '🚶'} ${Math.max(1, Math.round(t.minutos))}'`;
   const v = t.visita;
   const item: ItemLista = {
     id: t.id, n, nombre: t.nombre, cocina: t.cocina, meta, foto: t.foto, cerrado: t.cerrado, visitado: visitados.has(t.id),

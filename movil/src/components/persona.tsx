@@ -15,7 +15,7 @@ interface AvatarProps {
 
 export function Avatar({ persona: p, tam = 44 }: AvatarProps) {
   const redondo = { width: tam, height: tam, borderRadius: tam / 2 };
-  if (p.foto) return <Image source={p.foto} style={redondo} contentFit="cover" />;
+  if (p.foto) return <Image source={p.foto} alt="" style={redondo} contentFit="cover" />;
   return (
     <View style={[redondo, { backgroundColor: p.color, alignItems: 'center', justifyContent: 'center' }]}>
       <Texto style={{ color: '#fff', fontFamily: LETRA.negrita, fontSize: tam * 0.42, lineHeight: tam * 0.55 }}>{p.inicial}</Texto>

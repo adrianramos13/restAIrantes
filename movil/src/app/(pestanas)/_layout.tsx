@@ -41,7 +41,7 @@ function Barra({ state, navigateToTab }: BottomTabBarProps) {
             style={estilos.boton}>
             {s.nombre === 'perfil' ? (
               <View style={[estilos.avatar, { borderColor: elegida ? c.primario : 'transparent' }]}>
-                {yo?.foto ? <Image source={yo.foto} style={estilos.foto} contentFit="cover" />
+                {yo?.foto ? <Image source={yo.foto} alt="" style={estilos.foto} contentFit="cover" />
                   : <Icono nombre="persona" tam={24} color={color} />}
               </View>
             ) : <Icono nombre={s.icono} tam={24} color={color} />}

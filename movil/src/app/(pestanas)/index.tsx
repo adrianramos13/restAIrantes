@@ -45,7 +45,7 @@ function IdeaDelDia({ idea, total, alOtra }: { idea: Idea; total: number; alOtra
         <Texto tipo="subtitulo">{`¿Te apetece ${idea.plato}?`}</Texto>
         {/* inicio.css: .sugerida */}
         <View>
-          {r.foto ? <Image source={r.foto} contentFit="cover" style={{ width: '100%', height: 150, borderRadius: 12, marginBottom: 10 }} /> : null}
+          {r.foto ? <Image source={r.foto} alt={`Foto de ${r.nombre}`} contentFit="cover" style={{ width: '100%', height: 150, borderRadius: 12, marginBottom: 10 }} /> : null}
           <Texto style={{ lineHeight: 21, marginBottom: 4 }}>
             Te gustará <Text style={{ fontFamily: LETRA.negrita }}>{r.nombre}</Text>
             {`: ${idea.menciones} reseñas hablan bien de su ${idea.plato}.`}
