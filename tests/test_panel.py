@@ -1,0 +1,158 @@
+"""Panel del creador (panel/): cálculos puros con datos inventados y la página entera con AppTest."""
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+import pytest
+import streamlit as st
+from streamlit.testing.v1 import AppTest
+
+RAIZ = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RAIZ / "panel"))
+import metricas as m  # noqa: E402
+
+AHORA = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)   # miércoles
+
+
+def test_por_semana_agrupa_por_lunes_y_rellena_las_vacias():
+    serie = m.por_semana(["2026-12-01T10:00:00+00:00", "2026-11-30T00:30:00+00:00", "2026-11-20T08:00:00Z", None],
+                         semanas=3, ahora=AHORA)
+    assert [str(d) for d in serie.index] == ["2026-11-16", "2026-11-23", "2026-11-30"]
+    assert serie.tolist() == [1, 0, 2]
+
+
+def test_por_dia_cuenta_los_ultimos_dias():
+    serie = m.por_dia(["2026-12-02T09:00:00+00:00", "2026-12-02T10:00:00+00:00", "2026-11-01T10:00:00+00:00"],
+                      dias=2, ahora=AHORA)
+    assert serie.tolist() == [0, 2]
+
+
+def test_resumen_restaurantes_cuenta_resenas_y_fotos():
+    df = pd.DataFrame({"leidas": ["30", "5", None, "12"], "imagen": ["a.jpg", None, "c.jpg", "d.jpg"],
+                       "fotos_en": ["2026-11-01", None, "2026-11-01", "2026-11-01"],
+                       "fotos": [["1", "2", "3", "4", "5"], None, ["1"], None]})
+    r = m.resumen_restaurantes(df)
+    assert (r["total"], r["completos"], r["pocas_resenas"], r["sin_foto"]) == (4, 1, 2, 1)
+    assert (r["galeria_pendiente"], r["galeria_incompleta"]) == (1, 2)
+    assert m.tramos_resenas(df).to_dict() == {"0": 1, "1-5": 1, "6-9": 0, "10-19": 1, "20-29": 0, "30 o más": 1}
+
+
+def _lugar(nombre, estado, hecho=None):
+    return {"nombre": nombre, "estado_analisis": estado, "actualizado_en": hecho}
+
+
+def test_resumen_solicitudes_espera_y_cola():
+    df = pd.DataFrame([
+        {"usuario": "a@x", "creado_en": "2026-12-01T10:00:00+00:00",
+         "lugar": _lugar("Bar A", "analizado", "2026-12-01T12:00:00+00:00")},
+        {"usuario": "b@x", "creado_en": "2026-12-01T11:00:00+00:00",
+         "lugar": _lugar("Bar A", "analizado", "2026-12-01T12:00:00+00:00")},
+        {"usuario": "a@x", "creado_en": "2026-12-02T09:00:00+00:00", "lugar": _lugar("Bar B", "pendiente")},
+        {"usuario": "a@x", "creado_en": "2026-12-02T08:00:00+00:00", "lugar": _lugar("Bar C", "error")},
+    ])
+    res, tabla = m.resumen_solicitudes(df, ahora=AHORA)
+    assert (res["solicitudes"], res["sitios"], res["personas"]) == (4, 3, 2)
+    assert (res["esperando"], res["hechos"], res["fallidos"]) == (1, 1, 1)
+    assert res["espera_mediana_h"] == 2.0          # desde la primera solicitud
+    assert res["espera_max_actual_h"] == 3.0
+    assert tabla["Sitio"].tolist() == ["Bar B", "Bar C", "Bar A"]
+    assert "usuario" not in tabla.columns          # los correos no salen
+
+
+def test_usuarios_cuenta_personas_distintas_y_activas():
+    r = {"perfiles": pd.DataFrame({"usuario": ["A@x", "b@x"]}),
+         "listas": pd.DataFrame({"usuario": ["a@x"], "estado": ["lista"], "actualizado_en": ["2026-10-01T00:00:00Z"]}),
+         "deslizados": pd.DataFrame({"usuario": ["b@x"], "gusta": [True], "creado_en": ["2026-11-30T00:00:00Z"]}),
+         "auth": pd.DataFrame({"correo": ["c@x"], "creado": ["2026-11-10T00:00:00Z"],
+                               "ultima_entrada": ["2026-11-10T00:00:00Z"], "confirmado": [False]})}
+    assert m.usuarios(r, ahora=AHORA) == {"total": 3, "activos_7d": 1, "activos_30d": 2, "con_lista": 1,
+                                          "cuentas_email": 1, "sin_confirmar": 1}
+
+
+def test_sin_datos_no_falla():
+    assert m.resumen_restaurantes(None)["total"] == 0
+    assert m.resumen_solicitudes(pd.DataFrame())[0]["sitios"] == 0
+    assert m.usuarios({})["total"] == 0
+    assert m.resumen_match(None)["me_gusta_pct"] is None
+    assert m.guardados(None) == {}
+
+
+def test_resumen_match_y_guardados():
+    swipes = pd.DataFrame({"usuario": ["a", "a", "b", "b"], "gusta": [True, False, False, False]})
+    assert m.resumen_match(swipes) == {"swipes": 4, "personas": 2, "me_gusta_pct": 25.0}
+    assert m.guardados(pd.DataFrame({"restaurante_id": [7, 7, 3]})) == {7: 2, 3: 1}
+
+
+# ---------------- la página ----------------
+
+class _Usuario(dict):
+    def __init__(self, correo):
+        super().__init__({"email": correo} if correo else {})
+        self.is_logged_in = bool(correo)
+
+
+def _datos_falsos():
+    secreto, fecha = "secreto@correo.es", "2026-12-01T10:00:00Z"
+    return {
+        "_errores": [], **{f"lugares_{e}": 10 for e in m.ESTADOS_LUGAR}, "sin_ficha": 0, "sin_verificar": 2,
+        "restaurantes": pd.DataFrame({"id": [1, 2], "leidas": ["30", "4"], "imagen": ["a", None],
+                                      "fotos_en": [None, None], "fotos": [None, None]}),
+        "analizados_30d": pd.DataFrame({"actualizado_en": [fecha]}),
+        "solicitudes": pd.DataFrame([{"usuario": secreto, "creado_en": fecha,
+                                      "lugar": _lugar("Bar Pepe", "pendiente")}]),
+        "listas": pd.DataFrame({"usuario": [secreto], "estado": ["lista"], "actualizado_en": [fecha]}),
+        "en_listas": pd.DataFrame({"restaurante_id": [1, 1, 2]}),
+        "perfiles": pd.DataFrame({"usuario": [secreto], "alias": [None], "zona": [None]}),
+        "visitas": pd.DataFrame({"usuario": [secreto], "nota": [4.5], "comentario": [None], "creado_en": [fecha]}),
+        "deslizados": pd.DataFrame({"usuario": [secreto], "gusta": [True], "creado_en": [fecha]}),
+        "amistades": pd.DataFrame({"estado": ["aceptada"], "creado_en": [fecha]}),
+        "eatlist": pd.DataFrame(), "auth": pd.DataFrame(),
+        "tamano": {"base de datos": 100 * 1024 ** 2, "fotos": 300 * 1024 ** 2},
+    }
+
+
+@pytest.fixture
+def panel(monkeypatch):
+    monkeypatch.setattr(m, "recoger", lambda base: _datos_falsos())
+    monkeypatch.setattr(m, "nombres_top", lambda base, conteo, n=10: [("Casa Lucio", 2)])
+
+    def abrir(correo):
+        monkeypatch.setattr(st, "user", _Usuario(correo))
+        at = AppTest.from_file(str(RAIZ / "panel" / "panel.py"), default_timeout=60)
+        at.secrets["supabase"] = {"url": "https://falso.supabase.co", "clave_servicio": "falsa"}
+        at.secrets["auth"] = {"redirect_uri": "http://localhost:8501/oauth2callback"}
+        at.secrets["panel"] = {"administradores": ["jefe@x.es"]}
+        return at.run()
+    return abrir
+
+
+def _texto(at):
+    partes = [e.value for e in at.markdown] + [e.value for e in at.caption] + [e.value for e in at.subheader]
+    partes += [f"{e.label} {e.value}" for e in at.metric] + [e.value.to_csv() for e in at.dataframe]
+    return "\n".join(str(p) for p in partes)
+
+
+def test_sin_sesion_pide_entrar(panel):
+    at = panel(None)
+    assert not at.exception
+    assert [b.label for b in at.button] == ["Entrar con Google"]
+    assert not at.metric
+
+
+def test_otra_cuenta_no_entra(panel):
+    at = panel("curioso@x.es")
+    assert not at.exception
+    assert "no tiene acceso" in at.error[0].value
+    assert not at.metric
+
+
+def test_el_administrador_ve_los_tres_cuadros_sin_correos(panel):
+    at = panel("Jefe@x.es")
+    assert not at.exception
+    assert [t.label for t in at.tabs] == ["Análisis", "Usuarios y uso", "Salud de los datos"]
+    valores = {e.label: e.value for e in at.metric}
+    assert valores["Analizados"] == "10" and valores["Esperando"] == "1" and valores["Usuarios"] == "1"
+    texto = _texto(at)
+    assert "Bar Pepe" in texto and "Casa Lucio" in texto
+    assert "secreto@correo.es" not in texto

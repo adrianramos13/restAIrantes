@@ -85,6 +85,10 @@ Moving from Streamlit to an iOS/Android app without losing features; Streamlit k
 - App screens beyond the tabs: `amigos`, `persona/[alias]` (also the target of shared links: `Linking.createURL`, `src/lib/compartir.ts`), `notificaciones`, `match` (Food match, PanResponder), `ajustes` (photo via expo-image-picker, name, alias, zone with Photon suggestions `components/direccion.tsx`, preferences, list link, share, delete account).
 - Not in the app yet (needs paying Apple / a dev build or a public web): Google/Apple sign-in, push notifications, https universal links for shared profiles (today the link only opens the app if it's installed / Expo Go), report/block users.
 
+## Creator dashboard (`panel/`)
+
+Separate Streamlit app (`streamlit run panel/panel.py`; on Streamlit Cloud, another app from this repo with main file `panel/panel.py` and its own secrets: `[supabase]`, `[auth]` with that app's `redirect_uri`, and `[panel] administradores = ["..."]`). Only those emails get in (Google `st.login`). Read-only. `panel/metricas.py` (no Streamlit) reads everything in parallel (`recoger`, cached 10 min; row counts via PostgREST `count=exact`, Supabase Auth admin users) and computes the numbers with pure functions; emails are only used to count distinct people, never rendered. Tabs: Análisis (lugares by state, user requests and wait time, analyzed per day), Usuarios y uso (users, active 7/30 d — a lower bound, views aren't logged —, visits, friends, Food match, most saved), Salud de los datos (reviews read per restaurant, photos, quick fichas, DB size). Tests: `tests/test_panel.py`.
+
 ## Deployment
 
 Streamlit Community Cloud, main file `algoritmo/app.py`; one app per branch (`main` and `v2` are deployed separately). `excels/`, `imagenes/` and `.streamlit/config.toml` must be committed; `.streamlit/secrets.toml` must not.

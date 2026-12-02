@@ -1,0 +1,253 @@
+"""Números del panel del creador (panel/panel.py). Sin Streamlit: `recoger` lee Supabase con la clave de servicio
+y el resto son funciones puras que se prueban en tests/test_panel.py.
+
+Los correos de los usuarios solo se usan para contar personas distintas: nunca salen de aquí."""
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "algoritmo"))
+import datos as bd  # noqa: E402
+
+ESTADOS_LUGAR = ["sin_analizar", "pendiente", "procesando", "analizado", "error", "cerrado"]
+RESENAS_COMPLETO = 30          # lo que lee el procesador con la sesión de Google
+RESENAS_POCAS = 10             # por debajo, el análisis es poco fiable
+FOTOS_EXTRA_COMPLETAS = 5      # la principal + 3 de comida + 1 de ambiente
+LIMITE_BD_GRATIS = 500 * 1024 ** 2   # plan gratis de Supabase
+SEMANAS = 12
+DIAS_RECIENTES = 30
+TODO = 1_000_000
+
+
+def _ahora():
+    return datetime.now(timezone.utc)
+
+
+# ---------------- lectura (red) ----------------
+
+def contar(base, tabla, **filtros):
+    """Cuántas filas cumplen los filtros (PostgREST), sin descargarlas."""
+    r = requests.head(f"{base.url}/rest/v1/{tabla}", params={"select": "*", **filtros}, timeout=bd.TIMEOUT_S,
+                      headers={**base._cabeceras, "Prefer": "count=exact", "Range": "0-0"})
+    if not r.ok:
+        raise bd.ErrorSupabase(f"contar {tabla}: {r.status_code}")
+    return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
+
+
+def _usuarios_auth(base):
+    """[{correo, creado, ultima_entrada, confirmado}] de las cuentas de email + contraseña (Supabase Auth)."""
+    filas, pagina = [], 1
+    while True:
+        try:
+            r = requests.get(f"{base.url}/auth/v1/admin/users", params={"page": pagina, "per_page": 1000},
+                             headers=base._cabeceras, timeout=bd.TIMEOUT_S)
+        except requests.RequestException as e:
+            raise bd.ErrorSupabase(f"usuarios de Auth: sin respuesta ({type(e).__name__})") from e
+        if not r.ok:
+            raise bd.ErrorSupabase(f"usuarios de Auth: {r.status_code}")
+        nuevos = r.json().get("users", [])
+        filas += [{"correo": (u.get("email") or "").lower(), "creado": u.get("created_at"),
+                   "ultima_entrada": u.get("last_sign_in_at"), "confirmado": bool(u.get("email_confirmed_at"))}
+                  for u in nuevos]
+        if len(nuevos) < 1000:
+            return filas
+        pagina += 1
+
+
+def _tareas(base):
+    hace_30 = (_ahora() - timedelta(days=DIAS_RECIENTES)).isoformat()
+    pag = base._paginado
+    return {
+        **{f"lugares_{e}": (lambda e=e: contar(base, "lugares", estado_analisis=f"eq.{e}")) for e in ESTADOS_LUGAR},
+        "sin_ficha": lambda: contar(base, "lugares", ficha_en="is.null", estado_analisis="neq.cerrado"),
+        "sin_verificar": lambda: contar(base, "lugares", verificado_en="is.null", estado_analisis="neq.cerrado"),
+        "restaurantes": lambda: pag("restaurantes", {
+            "select": "id,leidas:datos->>Reseñas leídas,imagen,fotos_en,fotos", "order": "id"}, TODO),
+        "analizados_30d": lambda: pag("lugares", {
+            "select": "actualizado_en", "estado_analisis": "eq.analizado", "actualizado_en": f"gte.{hace_30}",
+            "order": "id"}, TODO),
+        "solicitudes": lambda: pag("solicitudes_analisis", {
+            "select": "usuario,creado_en,lugar:lugares(nombre,estado_analisis,actualizado_en)",
+            "order": "creado_en.desc"}, TODO),
+        "listas": lambda: pag("listas", {"select": "usuario,estado,actualizado_en", "order": "id"}, TODO),
+        "en_listas": lambda: pag("lista_restaurantes", {
+            "select": "restaurante_id", "order": "lista_id,restaurante_id"}, TODO),
+        "perfiles": lambda: pag("perfiles", {"select": "usuario,alias,zona", "order": "usuario"}, TODO),
+        "visitas": lambda: pag("visitas", {"select": "usuario,nota,comentario,creado_en", "order": "creado_en"}, TODO),
+        "deslizados": lambda: pag("deslizados", {"select": "usuario,gusta,creado_en", "order": "creado_en"}, TODO),
+        "amistades": lambda: pag("amistades", {"select": "estado,creado_en", "order": "creado_en"}, TODO),
+        "eatlist": lambda: pag("eatlist", {"select": "usuario,creado_en", "order": "creado_en"}, TODO),
+        "auth": lambda: _usuarios_auth(base),
+        "tamano": base.tamano,
+    }
+
+
+def recoger(base):
+    """Todo lo que enseña el panel, leído a la vez: {nombre: DataFrame | int | dict | None} + "_errores"."""
+    with ThreadPoolExecutor(max_workers=8) as hilos:
+        futuros = {nombre: hilos.submit(f) for nombre, f in _tareas(base).items()}
+    resultado = {"_errores": []}
+    for nombre, futuro in futuros.items():
+        try:
+            valor = futuro.result()
+        except bd.ErrorSupabase as e:   # una tabla que falta (migración sin ejecutar) no tumba el panel
+            resultado["_errores"].append(f"{nombre}: {e}")
+            valor = None
+        resultado[nombre] = pd.DataFrame(valor) if isinstance(valor, list) else valor
+    return resultado
+
+
+def nombres_top(base, conteo, n=10):
+    """[(nombre, veces)] de los `n` restaurantes con más `conteo` ({id: veces})."""
+    top = sorted(conteo.items(), key=lambda par: (-par[1], par[0]))[:n]
+    nombres = base.nombres_de([i for i, _ in top]) if top else {}
+    return [(nombres.get(i) or f"#{i}", veces) for i, veces in top]
+
+
+# ---------------- cálculos (puros) ----------------
+
+def _vacio(df):
+    return df is None or df.empty
+
+
+def _fechas(serie):
+    return pd.to_datetime(pd.Series(serie, dtype="object"), utc=True, errors="coerce", format="ISO8601")
+
+
+def por_semana(fechas, semanas=SEMANAS, ahora=None):
+    """Serie {lunes de la semana: cuántos} de las últimas `semanas` (las vacías salen con 0)."""
+    hoy = pd.Timestamp(ahora or _ahora()).tz_convert("UTC").normalize()
+    lunes = hoy - pd.Timedelta(days=hoy.weekday())
+    eje = pd.date_range(lunes - pd.Timedelta(weeks=semanas - 1), lunes, freq="7D")
+    f = _fechas(fechas).dropna()
+    cuenta = (f.dt.normalize() - pd.to_timedelta(f.dt.weekday, unit="D")).value_counts()
+    return pd.Series([int(cuenta.get(d, 0)) for d in eje], index=eje.date, name="cuántos")
+
+
+def por_dia(fechas, dias=DIAS_RECIENTES, ahora=None):
+    """Serie {día: cuántos} de los últimos `dias`."""
+    hoy = pd.Timestamp(ahora or _ahora()).tz_convert("UTC").normalize()
+    eje = pd.date_range(hoy - pd.Timedelta(days=dias - 1), hoy, freq="D")
+    cuenta = _fechas(fechas).dropna().dt.normalize().value_counts()
+    return pd.Series([int(cuenta.get(d, 0)) for d in eje], index=eje.date, name="cuántos")
+
+
+def _leidas(df):
+    return pd.to_numeric(df["leidas"], errors="coerce").fillna(0) if "leidas" in df else pd.Series(0, index=df.index)
+
+
+def resumen_restaurantes(df):
+    """Calidad del catálogo: reseñas leídas y fotos."""
+    if _vacio(df):
+        return {"total": 0, "completos": 0, "pocas_resenas": 0, "sin_foto": 0, "galeria_pendiente": 0,
+                "galeria_incompleta": 0, "resenas_media": 0.0}
+    leidas = _leidas(df)
+    n_fotos = df["fotos"].map(lambda f: len(f) if isinstance(f, list) else 0) if "fotos" in df else 0
+    mirada = df["fotos_en"].notna() if "fotos_en" in df else pd.Series(False, index=df.index)
+    return {
+        "total": len(df),
+        "completos": int((leidas >= RESENAS_COMPLETO).sum()),
+        "pocas_resenas": int((leidas < RESENAS_POCAS).sum()),
+        "sin_foto": int(df["imagen"].isna().sum()) if "imagen" in df else 0,
+        "galeria_pendiente": int((~mirada).sum()),
+        "galeria_incompleta": int((mirada & (n_fotos < FOTOS_EXTRA_COMPLETAS)).sum()),
+        "resenas_media": round(float(leidas.mean()), 1),
+    }
+
+
+TRAMOS = ["0", "1-5", "6-9", "10-19", "20-29", "30 o más"]
+
+
+def tramos_resenas(df):
+    """Serie {tramo de reseñas leídas: restaurantes}, con todos los tramos."""
+    if _vacio(df):
+        return pd.Series(0, index=TRAMOS, name="restaurantes")
+    tramos = pd.cut(_leidas(df), bins=[-1, 0, 5, 9, 19, 29, 10_000], labels=TRAMOS)
+    return tramos.value_counts().reindex(TRAMOS, fill_value=0).rename("restaurantes")
+
+
+def resumen_solicitudes(df, ahora=None):
+    """Solicitudes de análisis: cuántas, cuántos sitios, en qué estado y cuánto tardan. Devuelve (dict, tabla)."""
+    tabla_vacia = pd.DataFrame(columns=["Sitio", "Estado", "Pedido", "Veces"])
+    if _vacio(df):
+        return {"solicitudes": 0, "sitios": 0, "personas": 0, "esperando": 0, "hechos": 0, "fallidos": 0,
+                "espera_mediana_h": None, "espera_max_actual_h": None}, tabla_vacia
+    lugar = df["lugar"].map(lambda l: l or {})
+    d = pd.DataFrame({"usuario": df["usuario"], "creado": _fechas(df["creado_en"]),
+                      "nombre": lugar.map(lambda l: l.get("nombre") or "?"),
+                      "estado": lugar.map(lambda l: l.get("estado_analisis")),
+                      "hecho_en": _fechas(lugar.map(lambda l: l.get("actualizado_en")))})
+    sitios = d.groupby("nombre").agg(estado=("estado", "first"), pedido=("creado", "min"),
+                                     hecho_en=("hecho_en", "first"), veces=("usuario", "size"))
+    esperando = sitios["estado"].isin(["pendiente", "procesando"])
+    hechos = sitios["estado"] == "analizado"
+    espera = (sitios.loc[hechos, "hecho_en"] - sitios.loc[hechos, "pedido"]).dt.total_seconds() / 3600
+    espera = espera[espera >= 0]
+    en_cola = (pd.Timestamp(ahora or _ahora()) - sitios.loc[esperando, "pedido"]).dt.total_seconds() / 3600
+    tabla = (sitios.reset_index().sort_values("pedido", ascending=False)
+             .assign(Pedido=lambda t: t["pedido"].dt.tz_convert("Europe/Madrid").dt.strftime("%d/%m/%Y %H:%M"))
+             .rename(columns={"nombre": "Sitio", "estado": "Estado", "veces": "Veces"})[tabla_vacia.columns])
+    return {
+        "solicitudes": len(d), "sitios": len(sitios), "personas": int(d["usuario"].nunique()),
+        "esperando": int(esperando.sum()), "hechos": int(hechos.sum()),
+        "fallidos": int((sitios["estado"] == "error").sum()),
+        "espera_mediana_h": round(float(espera.median()), 1) if len(espera) else None,
+        "espera_max_actual_h": round(float(en_cola.max()), 1) if len(en_cola) else None,
+    }, tabla
+
+
+# (tabla, columna de fecha que cuenta como actividad o None)
+_FUENTES_USUARIOS = [("perfiles", None), ("listas", "actualizado_en"), ("visitas", "creado_en"),
+                     ("deslizados", "creado_en"), ("eatlist", "creado_en"), ("solicitudes", "creado_en")]
+
+
+def usuarios(r, ahora=None):
+    """Personas distintas (por correo, que no sale de aquí) y cuántas han hecho algo en 7 y 30 días."""
+    ahora = pd.Timestamp(ahora or _ahora())
+    conocidos, actividad = set(), []
+    for nombre, fecha in _FUENTES_USUARIOS:
+        df = r.get(nombre)
+        if _vacio(df):
+            continue
+        quien = df["usuario"].str.lower()
+        if nombre != "solicitudes":
+            conocidos |= set(quien)
+        if fecha:
+            actividad.append(pd.DataFrame({"u": quien, "f": _fechas(df[fecha])}))
+    auth = r.get("auth")
+    if not _vacio(auth):
+        conocidos |= set(auth["correo"])
+        actividad.append(pd.DataFrame({"u": auth["correo"], "f": _fechas(auth["ultima_entrada"])}))
+    act = pd.concat(actividad).dropna() if actividad else pd.DataFrame({"u": [], "f": _fechas([])})
+    listas = r.get("listas")
+
+    def activos(dias):
+        return int(act.loc[act["f"] >= ahora - pd.Timedelta(days=dias), "u"].nunique())
+
+    return {
+        "total": len(conocidos - {""}),
+        "activos_7d": activos(7),
+        "activos_30d": activos(30),
+        "con_lista": 0 if _vacio(listas) else int((listas["estado"] == "lista").sum()),
+        "cuentas_email": 0 if _vacio(auth) else len(auth),
+        "sin_confirmar": 0 if _vacio(auth) else int((~auth["confirmado"]).sum()),
+    }
+
+
+def resumen_match(df):
+    """Food match: swipes, personas y porcentaje de «me gusta»."""
+    if _vacio(df):
+        return {"swipes": 0, "personas": 0, "me_gusta_pct": None}
+    return {"swipes": len(df), "personas": int(df["usuario"].nunique()),
+            "me_gusta_pct": round(100 * float(df["gusta"].mean()), 1)}
+
+
+def guardados(en_listas):
+    """{restaurante_id: en cuántas listas está}."""
+    if _vacio(en_listas):
+        return {}
+    return {int(k): int(v) for k, v in en_listas["restaurante_id"].value_counts().items()}
