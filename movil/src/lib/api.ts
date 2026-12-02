@@ -202,7 +202,13 @@ function url(ruta: string, parametros?: Parametros): string {
   return `${BASE}${ruta}${texto ? `?${texto}` : ''}`;
 }
 
+// Con mala cobertura una petición puede quedarse colgada sin fallar nunca: la pantalla se quedaba en blanco.
+// 30 s cubren el arranque en frío de Cloud Run (5-10 s) y las búsquedas lentas.
+const ESPERA_MAX_MS = 30_000;
+
 async function enviar(metodo: Metodo, ruta: string, cuerpo?: unknown, parametros?: Parametros): Promise<Response> {
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), ESPERA_MAX_MS);
   try {
     return await fetch(url(ruta, parametros), {
       method: metodo,
@@ -211,9 +217,13 @@ async function enviar(metodo: Metodo, ruta: string, cuerpo?: unknown, parametros
         ...(sesionActual ? { Authorization: `Bearer ${sesionActual.acceso}` } : {}),
       },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+      signal: corte.signal,
     });
   } catch {
-    throw new ErrorApi('No hay conexión con el servidor. Comprueba tu internet.', 0);
+    throw new ErrorApi(corte.signal.aborted ? 'El servidor no responde. Revisa tu conexión y vuelve a intentarlo.'
+      : 'No hay conexión con el servidor. Comprueba tu internet.', 0);
+  } finally {
+    clearTimeout(reloj);
   }
 }
 
