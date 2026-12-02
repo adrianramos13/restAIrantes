@@ -306,19 +306,34 @@ async def _con_sesion(page):
     return await page.locator('a[href*="accounts.google.com/SignOutOptions"]').count() > 0
 
 
+class SinSesionGoogle(SystemExit):
+    """No se ve la sesión de Google (o Maps tardó en enseñarla): no es culpa del sitio que se analizaba."""
+
+
+async def _ve_la_sesion(page, espera_ms):
+    try:   # el botón de la cuenta tarda unos segundos en aparecer tras cargar Maps
+        await page.locator('a[href*="accounts.google.com/SignOutOptions"]').first.wait_for(state="attached",
+                                                                                          timeout=espera_ms)
+        return True
+    except Exception:
+        return False
+
+
 async def _asegurar_sesion(page, url):
     """Con sesión, la lista trae precio y demás datos de cada restaurante; sin ella, no.
     Si no hay sesión guardada, abre el inicio de sesión de Google y espera a que entres."""
-    try:   # el botón de la cuenta tarda unos segundos en aparecer tras cargar Maps
-        await page.locator('a[href*="accounts.google.com/SignOutOptions"]').first.wait_for(state="attached",
-                                                                                          timeout=15000)
+    if await _ve_la_sesion(page, 15000):
         return
-    except Exception:
-        pass
-    if SIN_VENTANA:   # no hay ventana donde iniciar sesión
-        raise SystemExit("ERROR: no hay sesión de Google en el Chrome del procesador. Ejecuta una vez "
-                         "'python obtener_datos/procesar_solicitudes.py --vigilar 0.25 --lote' (sin --sin-ventana: así abre "
-                         "Chrome aunque no haya nada pedido), inicia sesión y páralo con Ctrl+C.")
+    if SIN_VENTANA:   # no hay ventana donde iniciar sesión: antes de rendirse, otra oportunidad (a veces Maps tarda)
+        try:
+            await page.reload(wait_until="load")
+        except Exception:
+            pass
+        if await _ve_la_sesion(page, 30000):
+            return
+        raise SinSesionGoogle("ERROR: no hay sesión de Google en el Chrome del procesador. Ejecuta una vez "
+                              "'python obtener_datos/procesar_solicitudes.py --vigilar 0.25 --lote' (sin --sin-ventana: "
+                              "así abre Chrome aunque no haya nada pedido), inicia sesión y páralo con Ctrl+C.")
     print("\n  No hay sesión de Google guardada. Inicia sesión en la ventana de Chrome que se ha abierto")
     print(f"  (solo hace falta la primera vez). Esperando hasta {ESPERA_INICIO_SESION_S // 60} minutos...\n")
     # Google solo deja volver a sus propios dominios tras iniciar sesión (con el enlace corto

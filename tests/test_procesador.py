@@ -235,6 +235,15 @@ def test_un_fallo_al_analizar_no_deja_lugares_en_procesando(monkeypatch, fichas)
     assert bd.estados[-1] == ("a", "error", None)
 
 
+def test_sin_sesion_de_google_el_sitio_vuelve_a_la_cola(monkeypatch):
+    async def sin_sesion(nombres, pestanas=None, cercas=None):
+        raise ps.extraer_html.SinSesionGoogle("ERROR: no hay sesión de Google")
+    monkeypatch.setattr(ps, "_resenas_de", sin_sesion)
+    bd = BDFalsa()
+    ps.procesar_lugares(bd, [lugar("a", "Nunuka")])
+    assert bd.estados[-1] == ("a", "pendiente", None)   # no es culpa del sitio: no queda en error
+
+
 def test_un_sitio_cerrado_se_oculta_sin_pasar_por_jev(analizados, fichas):
     bd = BDFalsa()
     ps.procesar_lugares(bd, [lugar("x", "Cerrado Ya")])

@@ -249,6 +249,10 @@ def procesar_lugares(bd, lugares):
         for l in a_analizar:
             bd.marcar_lugar(l["id"], "pendiente", mensaje="interrumpido; se volverá a intentar")
         raise
+    except extraer_html.SinSesionGoogle as e:   # culpa del Chrome, no del sitio: siguen en cola y se reintentan
+        print(f"  {e}")
+        for l in a_analizar:
+            bd.marcar_lugar(l["id"], "pendiente", mensaje="sin sesión de Google; se volverá a intentar")
     except (Exception, SystemExit) as e:   # que no se queden en "procesando" para siempre
         print(f"  ERROR: {e}")
         for l in a_analizar:

@@ -1,0 +1,35 @@
+# Alerta por correo: una vez al día cuenta los análisis que han fallado en las últimas 24 h. Si son más de 3, este
+# workflow falla a propósito y GitHub te manda un correo («Run failed: Alertas»); dentro, el resumen dice cuáles.
+# El correo llega a quien hizo el último cambio en el `cron` de este archivo (Settings -> Notifications -> Actions).
+# Secretos: SUPABASE_URL y SUPABASE_CLAVE_SERVICIO (los mismos que «Comprobar sitios abiertos»). Solo lee.
+name: Alertas
+
+on:
+  schedule:
+    - cron: "0 7 * * *"        # cada día a las 7:00 UTC (8:00 en Madrid en invierno, 9:00 en verano)
+  workflow_dispatch:           # a mano, desde la pestaña Actions
+    inputs:
+      umbral:
+        description: "Alertar con más de N errores (pon -1 para probar que te llega el correo)"
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  errores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_CLAVE_SERVICIO: ${{ secrets.SUPABASE_CLAVE_SERVICIO }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar
+        run: pip install requests pandas numpy
+      - name: Contar los análisis con error
+        run: python obtener_datos/alertas.py --horas 24 --umbral "${{ inputs.umbral || '3' }}"
