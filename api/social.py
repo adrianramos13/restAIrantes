@@ -16,7 +16,7 @@ import amigos
 import datos
 import deslizar
 import tarjetas
-from base import (Id, limite, mi_lista, obtener_bd, obtener_cuentas, olvidar_lista, olvidar_tokens_de, usuario_actual,
+from base import (ID_MAX, Id, limite, mi_lista, obtener_bd, obtener_cuentas, olvidar_lista, olvidar_tokens_de, usuario_actual,
                   validado)
 from logica import (PESO_GUSTO_EATLIST, PESO_GUSTO_LISTA, cocina_favorita, compatibilidad, en_comun, insights_perfil,
                     motivo_gusto)
@@ -173,6 +173,68 @@ def quitar_amistad(alias: Alias, u=Depends(usuario_actual), bd=Depends(obtener_b
     bd.quitar_amistad(u["correo"], correo_otro)
     _cambiado()
     return {"estado": "nuevo"}
+
+
+# ----------------------- denunciar y bloquear (supabase/017_denuncias_bloqueos.sql) ----------------------- #
+
+class Quien(BaseModel):
+    """A quién: por su @alias (su perfil) o por una de sus reseñas (id de la visita, también si no tiene @alias)."""
+    alias: str | None = Field(None, pattern=r"^[a-z0-9_.]{3,20}$")
+    visita: int | None = Field(None, ge=1, le=ID_MAX)
+
+
+class Denuncia(Quien):
+    motivo: Literal[tuple(datos.MOTIVOS_DENUNCIA)]
+    detalle: str | None = Field(None, max_length=500)
+    bloquear: bool = False
+
+
+def _autor(bd, correo, q):
+    """(su correo, id de la visita o None, el comentario denunciado o None)."""
+    if q.visita:
+        v = bd.visita_por_id(q.visita)
+        if v is None:
+            raise HTTPException(404, "Esa reseña ya no está.")
+        return v["usuario"], q.visita, v.get("comentario")
+    if q.alias:
+        return _por_alias(bd, correo, q.alias)[0], None, None
+    raise HTTPException(400, "Falta a quién.")
+
+
+def _bloquear(bd, correo, otro):
+    validado(bd.bloquear, correo, otro)
+    _cambiado()
+
+
+@rutas.post("/denuncias", dependencies=[Depends(limite("denuncia", 20, 3600))])
+def denunciar(d: Denuncia, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    """La revisa el creador (panel + alerta diaria). Con `bloquear`, además dejáis de veros."""
+    otro, visita, contenido = _autor(bd, u["correo"], d)
+    validado(bd.denunciar, u["correo"], otro, d.motivo, d.detalle, visita, contenido)
+    if d.bloquear:
+        _bloquear(bd, u["correo"], otro)
+    return {"ok": True}
+
+
+@rutas.post("/bloqueos", dependencies=[Depends(limite("bloqueo", 30, 3600))])
+def bloquear(q: Quien, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    _bloquear(bd, u["correo"], _autor(bd, u["correo"], q)[0])
+    return {"ok": True}
+
+
+@rutas.get("/bloqueos")
+def mis_bloqueos(u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    """Ajustes → Usuarios bloqueados: nombre y @alias (nunca el correo) y el id para desbloquear."""
+    filas = bd.mis_bloqueos(u["correo"])
+    perfiles = bd.perfiles_de({f["bloqueado"] for f in filas})
+    return {"bloqueados": [{"id": f["id"], **persona(perfiles.get(f["bloqueado"]) or {})} for f in filas]}
+
+
+@rutas.delete("/bloqueos/{bloqueo_id}")
+def desbloquear(bloqueo_id: Id, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    bd.desbloquear(u["correo"], bloqueo_id)
+    _cambiado()
+    return {"ok": True}
 
 
 @rutas.get("/cenar-con")

@@ -119,7 +119,8 @@ class BDFalsa:
         self.visitas.pop(restaurante_id, None)
 
     def resenas_de(self, restaurante_id, limite=100):
-        return [{"usuario": OTRA, "nota": 4.0, "comentario": "Muy rico", "creado_en": "2026-01-04T14:00:00+01:00"}]
+        return [{"id": 55, "usuario": OTRA, "nota": 4.0, "comentario": "Muy rico",
+                 "creado_en": "2026-01-04T14:00:00+01:00"}]
 
     def perfiles_de(self, usuarios):
         return {OTRA: {"nombre": "Otra", "alias": "otra"}}
@@ -132,6 +133,27 @@ class BDFalsa:
 
     def con_deslizar(self):
         return False
+
+    bloqueos, denuncias = None, None
+
+    def bloqueados_de(self, usuario):
+        return {b for _, b in self.bloqueos or []}
+
+    def mis_bloqueos(self, usuario):
+        return [{"id": i, "bloqueado": b} for i, b in self.bloqueos or []]
+
+    def bloquear(self, usuario, otro):
+        self.bloqueos = (self.bloqueos or []) + [(len(self.bloqueos or []) + 1, otro)]
+        self.quitar_amistad(usuario, otro)
+
+    def desbloquear(self, usuario, bloqueo_id):
+        self.bloqueos = [(i, b) for i, b in self.bloqueos or [] if i != bloqueo_id]
+
+    def visita_por_id(self, visita_id):
+        return {"usuario": OTRA, "comentario": "Muy rico"} if visita_id == 55 else None
+
+    def denunciar(self, usuario, denunciado, motivo, detalle=None, visita_id=None, contenido=None):
+        self.denuncias = (self.denuncias or []) + [(denunciado, motivo, visita_id, contenido)]
 
 
 class CuentasFalsas:
@@ -322,6 +344,29 @@ def test_solicitud_aceptar_y_perfil_de_amigo(cliente):
     perfil = _sin_correos(cliente.get("/personas/otra"))
     assert perfil["estado"] == "amigo" and "afinidad" in perfil and perfil["en_comun_total"] == 2
     assert cliente.get("/personas/nadie").status_code == 404
+
+
+def test_denunciar_una_resena_y_bloquear_la_quita(cliente):
+    resena = _sin_correos(cliente.get("/restaurantes/1/resenas"))["resenas"][0]
+    assert resena["visita"] == 55 and "usuario" not in resena
+    r = cliente.post("/denuncias", json={"visita": 55, "motivo": "ofensivo", "bloquear": True})
+    assert r.status_code == 200 and cliente.bd.denuncias == [(OTRA, "ofensivo", 55, "Muy rico")]
+    assert cliente.get("/restaurantes/1/resenas").json()["resenas"] == []
+    assert cliente.get("/restaurantes/1").json()["num_resenas"] == 0
+    assert OTRA not in cliente.bd.amistades   # bloquear borra la amistad (o la solicitud)
+    assert cliente.get("/personas/otra").status_code == 404   # ni su perfil ni buscarla
+    assert cliente.get("/personas", params={"q": "otra"}).json()["personas"] == []
+
+
+def test_bloqueados_desbloquear_y_validaciones(cliente):
+    assert cliente.post("/bloqueos", json={"alias": "tercera"}).status_code == 200
+    bloqueados = _sin_correos(cliente.get("/bloqueos"))["bloqueados"]
+    assert len(bloqueados) == 1 and set(bloqueados[0]) >= {"id", "nombre", "alias"}
+    assert cliente.delete(f"/bloqueos/{bloqueados[0]['id']}").status_code == 200
+    assert cliente.get("/bloqueos").json()["bloqueados"] == []
+    assert cliente.post("/denuncias", json={"alias": "otra", "motivo": "porque"}).status_code == 422
+    assert cliente.post("/denuncias", json={"motivo": "spam"}).status_code == 400
+    assert cliente.post("/denuncias", json={"visita": 9, "motivo": "spam"}).status_code == 404
 
 
 def test_solo_se_invita_a_amigos_y_se_quita_de_la_eatlist(cliente):

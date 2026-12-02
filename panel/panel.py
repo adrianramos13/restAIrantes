@@ -171,6 +171,17 @@ def pestana_salud(r):
                    help="Las nuevas van a Cloudflare R2; esto es lo que queda en Supabase.")
 
 
+def pestana_denuncias(r):
+    filas = m.denuncias_pendientes(r.get("denuncias"), r.get("perfiles"))
+    if not filas:
+        st.success("No hay denuncias sin revisar.")
+        return
+    st.warning(f"{len(filas)} denuncias sin revisar. Apple pide actuar en menos de 24 h.")
+    st.dataframe(filas, hide_index=True, width="stretch")
+    st.caption("Para resolverla, en Supabase → Table Editor: borra la reseña (tabla visitas, por su ID visita) o la "
+               "cuenta si hace falta, y marca la denuncia como revisada (tabla denuncias, revisada = true).")
+
+
 _entrar()
 cabecera, boton = st.columns([5, 1])
 cabecera.title("📊 Panel")
@@ -180,7 +191,9 @@ if boton.button("↻ Actualizar", width="stretch"):
 datos = _datos()
 for error in datos["_errores"]:
     st.warning(f"No se ha podido leer {error}")
-analisis, uso, salud = st.tabs(["Análisis", "Usuarios y uso", "Salud de los datos"])
+analisis, uso, salud, denuncias = st.tabs(["Análisis", "Usuarios y uso", "Salud de los datos", "Denuncias"])
+with denuncias:
+    pestana_denuncias(datos)
 with analisis:
     pestana_analisis(datos)
 with uso:

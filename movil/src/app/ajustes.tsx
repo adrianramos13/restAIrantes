@@ -12,7 +12,7 @@ import { Icono } from '@/components/icono';
 import {
   Boton, Campo, Cargando, Deslizador, Info, Pantalla, Segmentado, Texto, TituloVentana, useAvisoBreve,
 } from '@/components/ui';
-import { api, mensaje, Preferencias, Yo } from '@/lib/api';
+import { api, mensaje, Persona, Preferencias, Yo } from '@/lib/api';
 import { useCarga } from '@/lib/carga';
 import { compartirPerfil } from '@/lib/compartir';
 import { useSesion } from '@/lib/sesion';
@@ -176,6 +176,28 @@ function PreferenciasComer({ yo, alCambiar, avisar }: { yo: Yo; alCambiar: () =>
   );
 }
 
+/** La gente que has bloqueado (solo si hay alguien), con «Desbloquear». */
+function Bloqueados() {
+  const lista = useCarga(() => api<{ bloqueados: (Persona & { id: number })[] }>('GET', '/bloqueos'), []);
+  const a = useGuardar(lista.recargar);
+  const bloqueados = lista.datos?.bloqueados ?? [];
+  if (!bloqueados.length) return null;
+  return (
+    <>
+      <Negrita>Usuarios bloqueados</Negrita>
+      {bloqueados.map((p) => (
+        <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Texto style={{ flex: 1 }}>{p.alias ? `${p.nombre} (@${p.alias})` : p.nombre}</Texto>
+          <Boton texto="Desbloquear" tipo="texto" ancho="contenido" cargando={a.ocupado}
+            alPulsar={() => a.guardar(() => api('DELETE', `/bloqueos/${p.id}`))} />
+        </View>
+      ))}
+      {a.error}
+      <Separador />
+    </>
+  );
+}
+
 function Cuenta({ yo, alCambiar }: { yo: Yo; alCambiar: () => void }) {
   const { salir } = useSesion();
   const [alias, setAlias] = useState(yo.alias ?? '');
@@ -235,6 +257,7 @@ export default function Ajustes() {
             <Separador />
             <PreferenciasComer yo={d} alCambiar={yo.recargar} avisar={avisar} />
             <Separador />
+            <Bloqueados />
             <Cuenta yo={d} alCambiar={yo.recargar} />
           </>
         )}

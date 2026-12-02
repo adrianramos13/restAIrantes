@@ -16,6 +16,7 @@ import {
 import { api, Comensales, Ficha, mensaje, Resena, Tarjeta } from '@/lib/api';
 import { useCarga } from '@/lib/carga';
 import { compartirRestaurante } from '@/lib/compartir';
+import { opcionesPersona } from '@/lib/moderar';
 import { HUECO, LETRA, RADIO, TAM_PEQUENO, useColores } from '@/lib/tema';
 import { olvidarVisitados } from '@/lib/visitados';
 
@@ -184,16 +185,26 @@ function CapaVisita({ ficha, alCerrar, alGuardar }: { ficha: Ficha; alCerrar: ()
 // ----------------------- reseñas -----------------------
 
 /** app._resena: en una caja, quién, el día y sus estrellas, y su comentario. */
-function CajaResena({ nombre, alias, nota, comentario, fecha }: {
+function CajaResena({ nombre, alias, nota, comentario, fecha, alOpciones }: {
   nombre: string; alias?: string | null; nota: number | null; comentario: string | null; fecha: string;
+  alOpciones?: () => void;
 }) {
+  const c = useColores();
   return (
     <Caja>
-      <Texto>
-        <Text style={{ fontFamily: LETRA.negrita }}>{nombre}</Text>
-        {alias ? ` · @${alias}` : ''}
-        {`\n${fechaCorta(new Date(fecha))}${nota !== null ? ` · ★ ${nota1(nota)}` : ''}`}
-      </Texto>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        <Texto style={{ flex: 1 }}>
+          <Text style={{ fontFamily: LETRA.negrita }}>{nombre}</Text>
+          {alias ? ` · @${alias}` : ''}
+          {`\n${fechaCorta(new Date(fecha))}${nota !== null ? ` · ★ ${nota1(nota)}` : ''}`}
+        </Texto>
+        {alOpciones ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Denunciar o bloquear a ${nombre}`} hitSlop={10}
+            onPress={alOpciones} style={{ paddingHorizontal: 6 }}>
+            <Text style={{ fontFamily: LETRA.negrita, fontSize: 16, color: c.textoSuave }}>•••</Text>
+          </Pressable>
+        ) : null}
+      </View>
       {comentario ? <Texto>{`«${comentario}»`}</Texto> : null}
     </Caja>
   );
@@ -205,7 +216,10 @@ function CapaResenas({ ficha, alCerrar }: { ficha: Ficha; alCerrar: () => void }
     <Capa visible titulo="Reseñas" alCerrar={alCerrar}>
       <Texto tipo="suave">{ficha.nombre}</Texto>
       {resenas.cargando && !resenas.datos ? <Cargando /> : null}
-      {resenas.datos?.resenas.map((r, n) => <CajaResena key={n} {...r} />)}
+      {resenas.datos?.resenas.map((r, n) => (
+        <CajaResena key={n} {...r}
+          alOpciones={r.visita ? () => opcionesPersona({ visita: r.visita }, r.nombre, resenas.recargar) : undefined} />
+      ))}
     </Capa>
   );
 }

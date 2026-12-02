@@ -28,6 +28,11 @@ def test_la_lista_se_corta():
     assert "Bar 19" in texto and "Bar 20" not in texto and "y 5 más" in texto
 
 
+def test_una_denuncia_basta_para_avisar_y_va_en_el_asunto():
+    hay, texto = alertas.informe(_errores(1), 24, 3, denuncias=2)
+    assert hay and texto.startswith("⚠️ 2 denuncias") and "✅ 1 análisis" in texto
+
+
 def test_pide_solo_los_errores_recientes():
     pedido = {}
 
@@ -84,6 +89,7 @@ def _main(monkeypatch, tmp_path, n_errores):
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(resumen))
     monkeypatch.setattr(alertas, "cliente", lambda: None)
     monkeypatch.setattr(alertas, "errores_recientes", lambda base, horas: _errores(n_errores))
+    monkeypatch.setattr(alertas, "denuncias_sin_revisar", lambda base: 0)
     enviados = []
     monkeypatch.setattr(alertas, "enviar_correo", lambda texto, *correo: enviados.append(correo))
     monkeypatch.setattr(sys, "argv", ["alertas.py"])

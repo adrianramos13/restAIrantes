@@ -108,6 +108,9 @@ def _datos_falsos():
         "deslizados": pd.DataFrame({"usuario": [secreto], "gusta": [True], "creado_en": [fecha]}),
         "amistades": pd.DataFrame({"estado": ["aceptada"], "creado_en": [fecha]}),
         "eatlist": pd.DataFrame(), "auth": pd.DataFrame(),
+        "denuncias": pd.DataFrame([{"denunciante": "otro@correo.es", "denunciado": secreto, "motivo": "ofensivo",
+                                    "detalle": None, "contenido": "Comentario feo", "visita_id": 9, "revisada": False,
+                                    "creado_en": fecha}]),
         "tamano": {"base de datos": 100 * 1024 ** 2, "fotos": 300 * 1024 ** 2},
     }
 
@@ -150,9 +153,20 @@ def test_otra_cuenta_no_entra(panel):
 def test_el_administrador_ve_los_tres_cuadros_sin_correos(panel):
     at = panel("Jefe@x.es")
     assert not at.exception
-    assert [t.label for t in at.tabs] == ["Análisis", "Usuarios y uso", "Salud de los datos"]
+    assert [t.label for t in at.tabs] == ["Análisis", "Usuarios y uso", "Salud de los datos", "Denuncias"]
     valores = {e.label: e.value for e in at.metric}
     assert valores["Analizados"] == "10" and valores["Esperando"] == "1" and valores["Usuarios"] == "1"
     texto = _texto(at)
-    assert "Bar Pepe" in texto and "Casa Lucio" in texto
-    assert "secreto@correo.es" not in texto
+    assert "Bar Pepe" in texto and "Casa Lucio" in texto and "Comentario feo" in texto
+    assert "secreto@correo.es" not in texto and "otro@correo.es" not in texto
+
+
+def test_denuncias_pendientes_con_alias_y_sin_las_revisadas():
+    perfiles = pd.DataFrame({"usuario": ["a@x.es", "b@x.es"], "alias": ["ana", None]})
+    df = pd.DataFrame([{"denunciante": "a@x.es", "denunciado": "b@x.es", "motivo": "spam", "revisada": False,
+                        "creado_en": "2026-12-02T10:00:00Z", "contenido": "Compra aquí"},
+                       {"denunciante": "b@x.es", "denunciado": "a@x.es", "motivo": "acoso", "revisada": True,
+                        "creado_en": "2026-12-01T10:00:00Z"}])
+    [fila] = m.denuncias_pendientes(df, perfiles)
+    assert fila["Por"] == "@ana" and fila["Denunciado"] == "(sin @alias)" and fila["Motivo"] == "Spam o publicidad"
+    assert m.denuncias_pendientes(None, None) == []

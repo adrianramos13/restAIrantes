@@ -62,7 +62,9 @@ def ficha(fila, bd):
 def visita(fila):
     """Una visita ("He ido") de un DataFrame de datos.visitas_a_dataframe, sin el correo de nadie."""
     fecha = texto(fila.get("Fecha visita"))
-    return {"restaurante_id": int(fila["ID"]), "nota": numero(fila.get("Nota visita")),
+    id_visita = numero(fila.get("ID visita"))
+    return {"id": int(id_visita) if id_visita is not None else None,   # para denunciar o bloquear desde ella
+            "restaurante_id": int(fila["ID"]), "nota": numero(fila.get("Nota visita")),
             "comentario": texto(fila.get("Comentario visita")), "fecha": fecha,
             "cuando": hace_cuanto(fecha, datetime.now(timezone.utc)) if fecha else None,   # como en Streamlit
             "quien": texto(fila.get("Amigo"))}

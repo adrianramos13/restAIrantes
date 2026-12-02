@@ -62,6 +62,7 @@ export interface Resena {
   nota: number | null;
   comentario: string | null;
   fecha: string;
+  visita: number | null;   // para denunciar o bloquear a quien la escribió
 }
 
 export interface Lugar {

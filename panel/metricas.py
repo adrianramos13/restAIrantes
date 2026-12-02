@@ -81,6 +81,8 @@ def _tareas(base):
         "deslizados": lambda: pag("deslizados", {"select": "usuario,gusta,creado_en", "order": "creado_en"}, TODO),
         "amistades": lambda: pag("amistades", {"select": "estado,creado_en", "order": "creado_en"}, TODO),
         "eatlist": lambda: pag("eatlist", {"select": "usuario,creado_en", "order": "creado_en"}, TODO),
+        "denuncias": lambda: pag("denuncias", {
+            "select": "denunciante,denunciado,motivo,detalle,contenido,visita_id,revisada,creado_en", "order": "id"}, TODO),
         "auth": lambda: _usuarios_auth(base),
         "tamano": base.tamano,
     }
@@ -244,6 +246,19 @@ def resumen_match(df):
         return {"swipes": 0, "personas": 0, "me_gusta_pct": None}
     return {"swipes": len(df), "personas": int(df["usuario"].nunique()),
             "me_gusta_pct": round(100 * float(df["gusta"].mean()), 1)}
+
+
+def denuncias_pendientes(df, perfiles):
+    """Las denuncias sin revisar, la más nueva primero, con @alias en vez de correos (supabase/017)."""
+    if _vacio(df):
+        return []
+    alias = {} if _vacio(perfiles) else {u: a for u, a in zip(perfiles["usuario"], perfiles["alias"]) if isinstance(a, str) and a}
+    quien = lambda c: f"@{alias[c]}" if c in alias else "(sin @alias)"  # noqa: E731
+    pendientes = df[~df["revisada"]].sort_values("creado_en", ascending=False)
+    return [{"Fecha": str(f["creado_en"])[:16].replace("T", " "), "Denunciado": quien(f["denunciado"]),
+             "Por": quien(f["denunciante"]), "Motivo": bd.MOTIVOS_DENUNCIA.get(f["motivo"], f["motivo"]),
+             "Reseña denunciada": f.get("contenido") or "", "Detalle": f.get("detalle") or "",
+             "ID visita": f.get("visita_id")} for _, f in pendientes.iterrows()]
 
 
 def guardados(en_listas):

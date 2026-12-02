@@ -116,8 +116,15 @@ def _destacados(_bd, desde, hasta):
 
 
 @st.cache_data(ttl=60, show_spinner=False)
+def cargar_bloqueados(_bd, usuario):
+    """Correos con los que no se ve (bloqueó o le bloquearon): fuera de reseñas, personas y sugerencias."""
+    return _bd.bloqueados_de(usuario)
+
+
+@st.cache_data(ttl=60, show_spinner=False)
 def cargar_directorio(_bd, usuario):
-    return _bd.directorio(excepto=usuario)
+    fuera = cargar_bloqueados(_bd, usuario)
+    return [p for p in _bd.directorio(excepto=usuario) if p["usuario"] not in fuera]
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -166,7 +173,7 @@ def cargar_sugerencias(_bd, usuario, zona):
             gente = []
         distancia = {p["usuario"]: haversine_km(*zona, p["zona_lat"], p["zona_lon"]) for p in gente}
         cercanos = sorted((u for u, d in distancia.items() if d <= RADIO_PERSONAS_KM), key=distancia.get)
-    sugeridas = sugerir_personas(usuario, amigos, {r["usuario"] for r in relaciones},
+    sugeridas = sugerir_personas(usuario, amigos, {r["usuario"] for r in relaciones} | cargar_bloqueados(_bd, usuario),
                                  _bd.amistades_aceptadas_de(amigos), cercanos, EN_CENAR_CON)
     perfiles = _bd.perfiles_de({s["usuario"] for s in sugeridas})
     nombres = {r["usuario"]: _nombre(r) for r in relaciones}
@@ -176,17 +183,24 @@ def cargar_sugerencias(_bd, usuario, zona):
 
 @st.cache_data(ttl=60, show_spinner=False)
 def cargar_resenas(_bd, restaurante_id):
-    """Reseñas de los usuarios de la app sobre un restaurante: [{nombre, alias, nota, comentario, fecha}], sin
-    correos (solo se usan aquí para buscar su nombre)."""
+    """Reseñas de los usuarios de la app sobre un restaurante: [{nombre, alias, nota, comentario, fecha, visita,
+    usuario}]. `usuario` (correo) es solo para quitar a los bloqueados (resenas_para): nunca se enseña."""
     filas = _bd.resenas_de(restaurante_id)
     perfiles = _bd.perfiles_de({f["usuario"] for f in filas}) if filas else {}
     return [{"nombre": _nombre(perfiles.get(f["usuario"]) or {}), "alias": (perfiles.get(f["usuario"]) or {}).get("alias"),
-             "nota": f.get("nota"), "comentario": f.get("comentario"), "fecha": f["creado_en"]} for f in filas]
+             "nota": f.get("nota"), "comentario": f.get("comentario"), "fecha": f["creado_en"],
+             "visita": f.get("id"), "usuario": f["usuario"]} for f in filas]
+
+
+def resenas_para(_bd, restaurante_id, usuario):
+    """Las reseñas que puede ver `usuario` (sin las de gente bloqueada en cualquiera de los dos sentidos)."""
+    fuera = cargar_bloqueados(_bd, usuario)
+    return [r for r in cargar_resenas(_bd, restaurante_id) if r["usuario"] not in fuera]
 
 
 def limpiar_cache():
     for funcion in (cargar_relaciones, cargar_visitas_amigos, cargar_mis_visitas, cargar_valoraciones_de,
-                    cargar_sugerencias, cargar_resenas):
+                    cargar_sugerencias, cargar_resenas, cargar_bloqueados):
         funcion.clear()
 
 

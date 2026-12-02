@@ -248,6 +248,7 @@ def multiusuario(monkeypatch):
     estado.update(amistades_amigos=[], cerca=[], perfiles={}, solicitudes=[])
     monkeypatch.setattr(datos.Supabase, "amistades_aceptadas_de", lambda self, us: estado["amistades_amigos"])
     monkeypatch.setattr(datos.Supabase, "gente_cerca", lambda self, lat, lon, radio, excepto: estado["cerca"])
+    monkeypatch.setattr(datos.Supabase, "bloqueados_de", lambda self, u: set())
     monkeypatch.setattr(datos.Supabase, "perfiles_de", lambda self, us: {u: estado["perfiles"][u] for u in us
                                                                          if u in estado["perfiles"]})
     monkeypatch.setattr(datos.Supabase, "solicitar_amistad", lambda self, de, a: estado["solicitudes"].append((de, a)))
@@ -584,7 +585,8 @@ def test_visitas_a_dataframe():
     df = datos.visitas_a_dataframe(visitas, {"luis@x.com": "Luis"})
     assert df.to_dict("records") == [{"Nombre": "Casa Pepe", "ID": 7, "Imagen archivo": "casa-pepe.jpg",
                                       "Amigo": "Luis", "Nota visita": 5, "Comentario visita": None,
-                                      "Fecha visita": "2026-10-12T20:00:00+00:00"}]
+                                      "Fecha visita": "2026-10-12T20:00:00+00:00",
+                                      "ID visita": None, "Usuario visita": "luis@x.com"}]
 
 
 # ---------------------------------------------------------------- cuentas con contraseña en la app

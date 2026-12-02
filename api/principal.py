@@ -325,14 +325,15 @@ def ficha(restaurante_id: Id, plato: str = Query("", max_length=60),
         "fotos": [bd.url_foto(a) for a in bd.fotos_de(restaurante_id)],
         "en_mi_lista": not en_mia.empty, "en_eatlist": restaurante_id in eatlist,
         "mi_visita": _mis_visitas(bd, u["correo"]).get(restaurante_id),
-        "num_resenas": len(amigos.cargar_resenas(bd, restaurante_id)),
+        "num_resenas": len(amigos.resenas_para(bd, restaurante_id, u["correo"])),
         "sobre_plato": resumen_mencion_plato(restaurante_id, plato.strip(), df_platos) if plato.strip() else None,
     }
 
 
 @app.get("/restaurantes/{restaurante_id}/resenas")
 def resenas(restaurante_id: Id, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
-    return {"resenas": amigos.cargar_resenas(bd, restaurante_id)}   # nombre y @alias, nunca correos
+    campos = ("nombre", "alias", "nota", "comentario", "fecha", "visita")   # nunca "usuario" (es su correo)
+    return {"resenas": [{c: r[c] for c in campos} for r in amigos.resenas_para(bd, restaurante_id, u["correo"])]}
 
 
 # ----------------------- «Ya he ido» ----------------------- #
@@ -467,6 +468,8 @@ def inicio(evitar: Annotated[str | None, Query(max_length=80)] = None,
 def destacados(u=Depends(usuario_actual), bd=Depends(obtener_bd)):
     """«Lo mejor de la semana»: las mejores visitas de todos (nombre, nunca correo)."""
     df, de_la_semana = amigos.cargar_destacados(bd)
+    if not df.empty:
+        df = df[~df["Usuario visita"].isin(amigos.cargar_bloqueados(bd, u["correo"]))]
     return {"de_la_semana": de_la_semana,
             "restaurantes": [{**tarjetas.tarjeta(f, bd), "visita": tarjetas.visita(f)} for _, f in df.iterrows()]}
 

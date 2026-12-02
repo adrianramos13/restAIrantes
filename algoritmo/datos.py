@@ -167,10 +167,19 @@ def _filtro_in(valores):
     return "(" + ",".join('"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"' for v in valores) + ")"
 
 
-def _par(a, b):
-    """Filtro or/and de PostgREST para la amistad entre a y b, en cualquiera de los dos sentidos."""
-    return (f"(and(solicitante.eq.{_comillas(a)},destinatario.eq.{_comillas(b)}),"
-            f"and(solicitante.eq.{_comillas(b)},destinatario.eq.{_comillas(a)}))")
+def _par(a, b, uno="solicitante", otro="destinatario"):
+    """Filtro or/and de PostgREST para la relación entre a y b (columnas `uno` y `otro`), en los dos sentidos."""
+    return (f"(and({uno}.eq.{_comillas(a)},{otro}.eq.{_comillas(b)}),"
+            f"and({uno}.eq.{_comillas(b)},{otro}.eq.{_comillas(a)}))")
+
+
+MOTIVOS_DENUNCIA = {"spam": "Spam o publicidad", "ofensivo": "Ofensivo o de odio", "acoso": "Acoso",
+                    "falso": "Información falsa", "otro": "Otro motivo"}   # = check de supabase/017
+
+
+def _falta_tabla(e):
+    """El error de PostgREST cuando la tabla aún no existe (migración sin ejecutar)."""
+    return "PGRST205" in str(e) or "42P01" in str(e)
 
 
 def _comillas(valor):
@@ -308,7 +317,9 @@ def visitas_a_dataframe(visitas, nombres):
             continue
         filas.append({**(r.get("datos") or {}), "ID": r["id"], "Imagen archivo": r.get("imagen"),
                       "Amigo": nombres.get(v["usuario"], "Un amigo"), "Nota visita": v.get("nota"),
-                      "Comentario visita": v.get("comentario"), "Fecha visita": v["creado_en"]})
+                      "Comentario visita": v.get("comentario"), "Fecha visita": v["creado_en"],
+                      # para denunciar/bloquear y filtrar a los bloqueados; el correo nunca sale del servidor
+                      "ID visita": v.get("id"), "Usuario visita": v["usuario"]})
     return pd.DataFrame(filas)
 
 
@@ -502,6 +513,8 @@ class Supabase:
                  ("deslizados", {"usuario": f"eq.{usuario}"}, True),
                  ("solicitudes_analisis", {"usuario": f"eq.{usuario}"}, True),
                  ("invitaciones_visita", {"or": f"(de.eq.{u},para.eq.{u})"}, True),
+                 ("bloqueos", {"or": f"(usuario.eq.{u},bloqueado.eq.{u})"}, True),
+                 ("denuncias", {"or": f"(denunciante.eq.{u},denunciado.eq.{u})"}, True),
                  ("listas", {"usuario": f"eq.{usuario}"}, False), ("perfiles", {"usuario": f"eq.{usuario}"}, False)]
         for tabla, filtro, opcional in pasos:
             try:
@@ -617,6 +630,53 @@ class Supabase:
         """Deja de ser amigo (o cancela una solicitud enviada), en cualquiera de los dos sentidos."""
         self._rest("DELETE", "amistades", params={"or": _par(usuario, otro)})
 
+    # ---------------- bloquear y denunciar (supabase/017_denuncias_bloqueos.sql) ----------------
+
+    def bloqueados_de(self, usuario):
+        """Correos con los que el usuario no se ve: los que ha bloqueado y los que le han bloqueado a él.
+        Sin la tabla (017 sin ejecutar), ninguno; cualquier otro error se propaga (mejor fallar que enseñarlos)."""
+        u = _comillas(usuario)
+        try:
+            filas = self._rest("GET", "bloqueos", params={"or": f"(usuario.eq.{u},bloqueado.eq.{u})",
+                                                          "select": "usuario,bloqueado"})
+        except ErrorSupabase as e:
+            if _falta_tabla(e):
+                return set()
+            raise
+        return {f["bloqueado"] if f["usuario"] == usuario else f["usuario"] for f in filas}
+
+    def mis_bloqueos(self, usuario):
+        """A quién ha bloqueado el usuario: [{id, bloqueado}], el último primero."""
+        return self._rest("GET", "bloqueos", params={"usuario": f"eq.{usuario}", "select": "id,bloqueado",
+                                                     "order": "creado_en.desc"})
+
+    def bloquear(self, usuario, otro):
+        """Dejan de verse: se guarda el bloqueo y se borran su amistad y las invitaciones entre los dos."""
+        if usuario == otro:
+            raise ValueError("No puedes bloquearte a ti mismo.")
+        self._rest("POST", "bloqueos", params={"on_conflict": "usuario,bloqueado"},
+                   prefer="resolution=ignore-duplicates", json={"usuario": usuario, "bloqueado": otro})
+        self.quitar_amistad(usuario, otro)
+        self._rest("DELETE", "invitaciones_visita", params={"or": _par(usuario, otro, "de", "para")})
+
+    def desbloquear(self, usuario, bloqueo_id):
+        self._rest("DELETE", "bloqueos", params={"id": f"eq.{int(bloqueo_id)}", "usuario": f"eq.{usuario}"})
+
+    def visita_por_id(self, visita_id):
+        """{usuario, comentario} de una visita (para denunciar o bloquear desde una reseña), o None."""
+        filas = self._rest("GET", "visitas", params={"id": f"eq.{int(visita_id)}", "select": "usuario,comentario"})
+        return filas[0] if filas else None
+
+    def denunciar(self, usuario, denunciado, motivo, detalle=None, visita_id=None, contenido=None):
+        if motivo not in MOTIVOS_DENUNCIA:
+            raise ValueError("Elige un motivo.")
+        if usuario == denunciado:
+            raise ValueError("No puedes denunciarte a ti mismo.")
+        self._rest("POST", "denuncias", json={
+            "denunciante": usuario, "denunciado": denunciado, "motivo": motivo,
+            "detalle": (detalle or "").strip()[:500] or None, "visita_id": visita_id,
+            "contenido": (contenido or "")[:1000] or None})
+
     def registrar_visita(self, usuario, restaurante_id, nota=None, comentario=None, fecha=None, anadido_por=None):
         """"He ido": una valoración por persona y restaurante; si ya existía, se actualiza. `fecha`: el día que
         fue (por defecto hoy; ver momento_visita). `anadido_por`: quién le invitó, al aceptar una invitación."""
@@ -682,7 +742,7 @@ class Supabase:
         if not usuarios:
             return []
         params = {"usuario": f"in.{_filtro_in(sorted(usuarios))}", "order": "creado_en.desc", "limit": limite,
-                  "select": "usuario,nota,comentario,creado_en,restaurantes(id,datos,imagen)"}
+                  "select": "id,usuario,nota,comentario,creado_en,restaurantes(id,datos,imagen)"}
         if desde is not None:
             params["creado_en"] = f"gte.{desde.isoformat()}"
         return self._rest("GET", "visitas", params=params)
@@ -691,13 +751,13 @@ class Supabase:
         """Las visitas a un restaurante con nota o comentario (de todos los usuarios), de la más reciente."""
         return self._rest("GET", "visitas", params={
             "restaurante_id": f"eq.{int(restaurante_id)}", "or": "(nota.not.is.null,comentario.not.is.null)",
-            "order": "creado_en.desc", "limit": limite, "select": "usuario,nota,comentario,creado_en"})
+            "order": "creado_en.desc", "limit": limite, "select": "id,usuario,nota,comentario,creado_en"})
 
     def visitas_valoradas(self, hasta, desde=None, limite=200):
         """Visitas con nota de todos los usuarios anteriores a `hasta` (datetime con zona), con su restaurante
         embebido: con `desde`, las de ese intervalo de mejor a peor nota; sin él, las últimas."""
         params = {"nota": "not.is.null", "limit": limite, "order": "nota.desc,creado_en.desc" if desde else "creado_en.desc",
-                  "select": "usuario,nota,comentario,creado_en,restaurantes(id,datos,imagen)"}
+                  "select": "id,usuario,nota,comentario,creado_en,restaurantes(id,datos,imagen)"}
         params["and"] = f"(creado_en.lt.{hasta.isoformat()}" + (f",creado_en.gte.{desde.isoformat()})" if desde else ")")
         return self._rest("GET", "visitas", params=params)
 

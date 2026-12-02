@@ -11,6 +11,7 @@ import { Boton, Cargando, Info, Pantalla, Texto } from '@/components/ui';
 import { api, mensaje, PerfilPersona, Tarjeta } from '@/lib/api';
 import { useCarga } from '@/lib/carga';
 import { compartirPerfil } from '@/lib/compartir';
+import { opcionesPersona } from '@/lib/moderar';
 import { LETRA, useColores } from '@/lib/tema';
 
 /** st.metric: la etiqueta pequeña y la cifra grande. */
@@ -133,6 +134,8 @@ export default function PerfilDePersona() {
         </>
       ) : null}
       <Boton texto="Compartir su perfil" tipo="texto" icono="share" alPulsar={() => compartirPerfil(p.alias)} />
+      <Boton texto="Denunciar o bloquear" tipo="texto" icono="block"
+        alPulsar={() => opcionesPersona({ alias: p.alias }, p.nombre, () => (router.canGoBack() ? router.back() : router.replace('/')))} />
     </Pantalla>
   );
 }
