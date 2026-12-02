@@ -105,10 +105,20 @@ _usos = {}   # (nombre, quién) -> momentos de sus últimas peticiones
 _cerrojo = threading.Lock()
 
 
+def ip_cliente(request):
+    """IP de quien llama. Detrás del proxy de Cloud Run (DETRAS_DE_PROXY=1) todas las peticiones vienen de Google:
+    la real es la última de X-Forwarded-For (la añade Google; las de delante las puede inventar el cliente)."""
+    if os.environ.get("DETRAS_DE_PROXY") == "1":
+        reenviada = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+        if reenviada:
+            return reenviada
+    return request.client.host if request.client else "?"
+
+
 def limite(nombre, veces, segundos):
     """Dependencia: más de `veces` peticiones de `nombre` en `segundos` de la misma sesión (o IP, sin sesión) -> 429."""
     def comprobar(request: Request, authorization: str | None = Header(None)):
-        quien = authorization or (request.client.host if request.client else "?")
+        quien = authorization or ip_cliente(request)
         ahora = time.monotonic()
         with _cerrojo:
             if len(_usos) > 50_000:

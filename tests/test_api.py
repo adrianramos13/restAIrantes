@@ -366,6 +366,15 @@ def test_limite_de_intentos_al_entrar(cliente):
     assert codigos[:10] == [400] * 10 and codigos[10] == 429
 
 
+def test_detras_del_proxy_cuenta_por_la_ip_real(cliente, monkeypatch):
+    monkeypatch.setenv("DETRAS_DE_PROXY", "1")
+    entrar = lambda ip: TestClient(principal.app).post(   # noqa: E731
+        "/auth/entrar", json={"correo": "a@b.es", "contrasena": "x"},
+        headers={"X-Forwarded-For": f"6.6.6.6, {ip}"}).status_code   # la primera la inventa el cliente
+    assert [entrar("1.1.1.1") for _ in range(11)][-1] == 429
+    assert entrar("2.2.2.2") == 400                                  # otra persona no hereda el bloqueo
+
+
 def test_food_match_sin_migracion_da_404(cliente):
     assert cliente.get("/deslizar").status_code == 404
 
