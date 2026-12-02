@@ -40,13 +40,62 @@ def test_pide_solo_los_errores_recientes():
     assert pedido["actualizado_en"] == "gte.2026-12-01T07:00:00+00:00"
 
 
-def test_main_falla_si_hay_alerta(monkeypatch, tmp_path):
+ENTORNO = {"ALERTA_PARA": "yo@ejemplo.es", "GMAIL_USUARIO": "envia@ejemplo.es", "GMAIL_CLAVE_APP": "clave"}
+
+
+class SMTPFalso:
+    enviados = []
+
+    def __init__(self, servidor, puerto, timeout):
+        self.servidor = servidor
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def login(self, usuario, clave):
+        self.usuario = usuario
+
+    def send_message(self, mensaje, from_addr, to_addrs):
+        SMTPFalso.enviados.append((mensaje, to_addrs))
+
+
+@pytest.mark.parametrize("para", ["", "a@x.es, b@x.es", "a@x.es;b@x.es", "no-es-un-correo"])
+def test_solo_acepta_una_direccion(para):
+    with pytest.raises(SystemExit):
+        alertas.config_correo({**ENTORNO, "ALERTA_PARA": para})
+
+
+def test_el_correo_va_solo_a_esa_direccion():
+    SMTPFalso.enviados.clear()
+    alertas.enviar_correo("⚠️ 5 análisis con error\n- Bar 0", *alertas.config_correo(ENTORNO), smtp=SMTPFalso)
+    mensaje, destinatarios = SMTPFalso.enviados[0]
+    assert destinatarios == ["yo@ejemplo.es"] and mensaje["To"] == "yo@ejemplo.es"
+    assert mensaje["Cc"] is None and mensaje["Bcc"] is None
+    assert "5 análisis con error" in mensaje["Subject"]
+
+
+def _main(monkeypatch, tmp_path, n_errores):
+    for clave, valor in ENTORNO.items():
+        monkeypatch.setenv(clave, valor)
     resumen = tmp_path / "resumen.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(resumen))
     monkeypatch.setattr(alertas, "cliente", lambda: None)
-    monkeypatch.setattr(alertas, "errores_recientes", lambda base, horas: _errores(5))
+    monkeypatch.setattr(alertas, "errores_recientes", lambda base, horas: _errores(n_errores))
+    enviados = []
+    monkeypatch.setattr(alertas, "enviar_correo", lambda texto, *correo: enviados.append(correo))
     monkeypatch.setattr(sys, "argv", ["alertas.py"])
-    with pytest.raises(SystemExit) as salida:
-        alertas.main()
-    assert salida.value.code == 1
-    assert "⚠️ 5" in resumen.read_text(encoding="utf-8")
+    alertas.main()   # no termina con error: así GitHub no manda avisos a nadie más
+    return enviados, resumen.read_text(encoding="utf-8")
+
+
+def test_main_avisa_por_encima_del_umbral(monkeypatch, tmp_path):
+    enviados, resumen = _main(monkeypatch, tmp_path, 5)
+    assert enviados == [("yo@ejemplo.es", "envia@ejemplo.es", "clave")] and "⚠️ 5" in resumen
+
+
+def test_main_no_avisa_si_no_pasa_del_umbral(monkeypatch, tmp_path):
+    enviados, resumen = _main(monkeypatch, tmp_path, 3)
+    assert enviados == [] and "✅ 3" in resumen
