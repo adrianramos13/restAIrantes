@@ -341,6 +341,17 @@ export default function FichaRestaurante() {
     }
   }
 
+  async function anadirAMiLista() {
+    setError(null);
+    try {
+      await api('POST', `/lista/${f!.id}`);
+      avisar('Añadido a tu lista');
+      ficha.recargar();
+    } catch (e) {
+      setError(mensaje(e));
+    }
+  }
+
   function comoLlegar() {
     let url = `https://www.google.com/maps/dir/?api=1&destination=${f!.lat},${f!.lon}`;
     if (transporte) url += `&travelmode=${transporte === 'En coche' ? 'driving' : 'walking'}`;
@@ -405,6 +416,7 @@ export default function FichaRestaurante() {
         ) : null}
 
         <Boton texto="Cómo llegar" tipo="primario" icono="directions" alPulsar={comoLlegar} />
+        {f.en_mi_lista ? null : <Boton texto="Añadir a mi lista" icono="playlist_add" alPulsar={anadirAMiLista} />}
         <Boton texto={enEatlist ? `Nº ${orden.indexOf(f.id) + 1} en tu eatlist` : 'Añadir a mi eatlist'}
           icono={enEatlist ? 'bookmark_added' : 'bookmark_add'} alPulsar={() => setCapa('eatlist')} />
 

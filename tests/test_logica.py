@@ -342,6 +342,21 @@ def test_motivo_gusto():
     assert motivo_gusto(_sitio(5, "Tapas"), perfil) is None
 
 
+def test_lo_que_guarda_la_gente_sube_y_lo_explica():
+    perfil = {**perfil_de_gustos([]), "moda": {2: 5}}
+    candidatos = pd.DataFrame([_sitio(1, "Tapas", nota=4.6), _sitio(2, "Tapas", nota=4.2)])
+    assert ranking_por_gustos(candidatos, perfil, random.Random(0)) == [2, 1]
+    assert motivo_gusto(_sitio(2, "Tapas"), perfil) == "Lo han guardado 5 personas"
+    assert motivo_gusto(_sitio(3, "Tapas"), {**perfil, "moda": {3: 1}}) is None   # uno solo no es «de moda»
+
+
+def test_una_por_cadena_quita_las_vistas_y_las_repetidas():
+    from logica import una_por_cadena
+    nombres = {1: "VIPS", 2: "Vips ", 3: "Casa Pepe", 4: "VIPS Smart", 5: "Telepizza", 6: None}
+    quedan, vistas = una_por_cadena([1, 2, 3, 4, 5, 6], nombres, {"telepizza"})
+    assert quedan == [1, 3, 4, 6] and {"vips", "casa pepe", "telepizza"} <= vistas
+
+
 # ----------------------- LOCALIDAD (Food match) ----------------------- #
 from logica import localidad_por_vecinos, nombre_localidad  # noqa: E402
 

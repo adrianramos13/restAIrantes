@@ -254,6 +254,19 @@ def sincronizar_lista(e: Enlace, u=Depends(usuario_actual), bd=Depends(obtener_b
     return {"estado": estado}
 
 
+@app.post("/lista/{restaurante_id}")
+def anadir_a_mi_lista(restaurante_id: Id, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    """Lo añade al final de TU lista (si no tienes, te crea una sin enlace de Google Maps)."""
+    if bd.restaurantes_por_ids([restaurante_id])[0].empty:
+        raise HTTPException(404, "Ese restaurante no existe.")
+    lista_actual = mi_lista(bd, u["correo"])[2] or bd.crear_lista_vacia(u["correo"])
+    bd.anadir_a_lista(lista_actual["id"], restaurante_id)
+    if bd.con_deslizar():   # como un «me gusta»: no se pierde al sincronizar tu lista de Google Maps
+        bd.guardar_deslizado(u["correo"], restaurante_id, True)
+    olvidar_lista(u["correo"])
+    return {"ok": True}
+
+
 @app.delete("/lista/{restaurante_id}")
 def quitar_de_mi_lista(restaurante_id: Id, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
     """Deja de estar en TU lista (no se borra de la app: sigue para los demás y en tus valoraciones)."""

@@ -127,6 +127,9 @@ class BDFalsa:
     def quitar_de_lista(self, lista_id, restaurante_id):
         self.quitados.append(restaurante_id)
 
+    def anadir_a_lista(self, lista_id, restaurante_id):
+        self.quitados = [i for i in self.quitados if i != restaurante_id]
+
     def con_deslizar(self):
         return False
 
@@ -230,6 +233,13 @@ def test_eatlist(cliente):
 def test_quitar_de_mi_lista(cliente):
     cliente.delete("/lista/2")
     assert cliente.get("/yo").json()["lista"]["total"] == 1
+
+
+def test_anadir_a_mi_lista_desde_la_ficha(cliente):
+    cliente.delete("/lista/2")
+    assert cliente.post("/lista/2").json() == {"ok": True}
+    assert cliente.get("/yo").json()["lista"]["total"] == 2 and cliente.get("/restaurantes/2").json()["en_mi_lista"]
+    assert cliente.post("/lista/99").status_code == 404
 
 
 def test_enlace_de_lista_no_valido(cliente):

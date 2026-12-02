@@ -797,6 +797,21 @@ class Supabase:
                                               "order": "restaurante_id"}, 100_000)
         return {f["restaurante_id"]: f["gusta"] for f in filas}
 
+    def nombres_de(self, ids):
+        """{id: nombre} de esos restaurantes (solo el nombre: Food match no repite cadenas ya deslizadas)."""
+        nombres = {}
+        for lote in _lotes(sorted({int(i) for i in ids}), 500):
+            for f in self._rest("GET", "restaurantes", params={"id": f"in.({','.join(map(str, lote))})",
+                                                               "select": "id,nombre:datos->>Nombre"}):
+                nombres[f["id"]] = f["nombre"]
+        return nombres
+
+    def guardados_en_listas(self):
+        """{restaurante_id: en cuántas listas está}: lo que más guarda la gente (Food match: «de moda»)."""
+        filas = self._paginado("lista_restaurantes", {"select": "restaurante_id", "order": "lista_id,restaurante_id"},
+                               1_000_000)
+        return dict(Counter(f["restaurante_id"] for f in filas))
+
     def guardar_deslizado(self, usuario, restaurante_id, gusta):
         self._rest("POST", "deslizados", params={"on_conflict": "usuario,restaurante_id"},
                    prefer="resolution=merge-duplicates",

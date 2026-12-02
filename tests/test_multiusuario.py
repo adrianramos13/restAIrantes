@@ -283,6 +283,8 @@ def multiusuario(monkeypatch):
     estado.update(deslizar=False, deslizados={}, deslizados_guardados=[], anadidos_a_lista=[])
     monkeypatch.setattr(datos.Supabase, "con_deslizar", lambda self: estado["deslizar"])
     monkeypatch.setattr(datos.Supabase, "deslizados_de", lambda self, u: estado["deslizados"])
+    monkeypatch.setattr(datos.Supabase, "nombres_de", lambda self, ids: {})
+    monkeypatch.setattr(datos.Supabase, "guardados_en_listas", lambda self: {})
     monkeypatch.setattr(datos.Supabase, "guardar_deslizado", lambda self, u, i, gusta:
                         estado["deslizados_guardados"].append((u, i, gusta)))
     monkeypatch.setattr(datos.Supabase, "anadir_a_lista", lambda self, lista_id, i:
@@ -1805,8 +1807,10 @@ def test_rescatar_interrumpidos_vuelve_a_pendiente(monkeypatch):
 # ---------------- «Food match» (algoritmo/deslizar.py) ----------------
 
 def _catalogo_para_deslizar(monkeypatch):
-    """Catálogo de la zona: los restaurantes del excel con otros IDs (los del excel ya están en la lista de Ana)."""
-    catalogo = pd.read_excel(EXCEL, sheet_name="Restaurantes").assign(ID=lambda d: d["ID"] + 10_000)
+    """Catálogo de la zona: los restaurantes del excel con otros IDs y otro nombre (los del excel ya están en la lista
+    de Ana, y con el mismo nombre serían locales de cadenas que ya conoce)."""
+    catalogo = pd.read_excel(EXCEL, sheet_name="Restaurantes").assign(ID=lambda d: d["ID"] + 10_000,
+                                                                       Nombre=lambda d: "Nuevo " + d["ID"].astype(str))
     monkeypatch.setattr(datos.Supabase, "con_ficha_rapida", lambda self: True)
     monkeypatch.setattr(datos.Supabase, "restaurantes_cerca", lambda self, lat, lon, radio, limite=3000:
                         (catalogo.copy(), pd.DataFrame(columns=datos.COLUMNAS_PLATOS)))

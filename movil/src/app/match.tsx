@@ -1,5 +1,5 @@
 // «Food match», copia de deslizar.pantalla + componentes/deslizar.*: «Volver», el título y la explicación; la pila de
-// tarjetas 3:4 (fotos que se pasan tocando, con sus rayitas; abajo, sobre un degradado, nombre, «📍 localidad», datos
+// tarjetas con la foto cuadrada (fotos que se pasan tocando, con sus rayitas; debajo nombre, «📍 localidad», datos
 // y el porqué; un mapa pequeño en la esquina que se amplía), arrastrar a la derecha (♥, entra en tu lista) o a la
 // izquierda (✕, no vuelve a salir) con los sellos «ME GUSTA» / «PASO», y al dar «me gusta», «✓ Añadido a tu lista»
 // con los amigos que también lo tienen.
@@ -7,11 +7,11 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import {
-  Animated, Modal, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View,
+  Animated, Modal, PanResponder, PixelRatio, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { Icono } from '@/components/icono';
 import MapView, { Marker } from '@/components/mapa';
 import { Boton, Cargando, Info, Texto } from '@/components/ui';
 import { api, CartaMatch, mensaje, Mazo } from '@/lib/api';
@@ -26,6 +26,13 @@ const MAPA_MS = 400;     // el mapa pequeño se monta un poco después: montarlo
 const PRECARGAR = 4;     // tarjetas cuyas fotos se bajan antes de que salgan
 const ZOOM_PEQUENO = 0.012;  // grados que abarca el mapa de la esquina: ~1 km, el barrio
 const ZOOM_GRANDE = 0.005;   // ampliado: las calles de alrededor
+// lado de la foto, en puntos, para que no se vea borrosa: las de la galería son de 800 px (fotos_galeria.LADO) y
+// apaisadas 4:3, o sea 600 px de alto; se deja ampliar como mucho 1,5 veces en píxeles reales de la pantalla
+const FOTO_LADO_CORTO_PX = 600;
+const AMPLIAR_MAX = 1.5;
+const LADO_MAX = (FOTO_LADO_CORTO_PX * AMPLIAR_MAX) / PixelRatio.get();
+const INFO_ALTO = 150;   // sitio que se deja debajo de la foto para el nombre y los datos
+const BOTONES_ALTO = 64 + 12;
 
 const fotosDe = (t: CartaMatch) => (t.fotos.length ? t.fotos : t.foto ? [t.foto] : []);
 
@@ -33,21 +40,6 @@ const fotosDe = (t: CartaMatch) => (t.fotos.length ? t.fotos : t.foto ? [t.foto]
 function meta(t: CartaMatch): string {
   return [t.cocina, t.precio, t.nota !== null ? `⭐ ${t.nota.toFixed(1).replace('.', ',')}` : null]
     .filter((p) => p && p !== 'N/D').join(' · ');
-}
-
-function Degradado() {
-  return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <LinearGradient id="dzinfo" x1="0" y1="1" x2="0" y2="0">
-          <Stop offset="0" stopColor="#000" stopOpacity="0.82" />
-          <Stop offset="0.55" stopColor="#000" stopOpacity="0.82" />
-          <Stop offset="1" stopColor="#000" stopOpacity="0" />
-        </LinearGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#dzinfo)" />
-    </Svg>
-  );
 }
 
 interface CartaProps {
@@ -77,6 +69,7 @@ function Carta({ carta: r, arriba = false, si, no, conMapa = true }: CartaProps)
 
   return (
     <View style={[estilos.tarjeta, { backgroundColor: c.fondo2, borderColor: c.borde }]} onLayout={(e) => setAncho(e.nativeEvent.layout.width)}>
+      <View style={{ width: '100%', aspectRatio: 1 }}>
       {fotos.length ? (
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel={fotos.length > 1 ? `Foto ${actual + 1} de ${fotos.length}` : r.nombre}
           onPress={(e) => fotos.length > 1 && setActual((actual + (e.nativeEvent.locationX < ancho / 3 ? -1 : 1) + fotos.length) % fotos.length)}>
@@ -93,7 +86,7 @@ function Carta({ carta: r, arriba = false, si, no, conMapa = true }: CartaProps)
         </View>
       ) : null}
       {hayMapa ? (
-        <View style={mapaGrande ? [StyleSheet.absoluteFill, { bottom: 56 }] : estilos.mapa}>
+        <View style={mapaGrande ? [StyleSheet.absoluteFill, { zIndex: 2 }] : estilos.mapa}>
           {/* initialRegion además de region: en iOS, sin ella el mapa arranca enseñando toda la península */}
           <MapView style={{ flex: 1 }} scrollEnabled={mapaGrande} zoomEnabled={mapaGrande} pitchEnabled={false} rotateEnabled={false}
             initialRegion={zonaMapa} region={zonaMapa}>
@@ -109,12 +102,20 @@ function Carta({ carta: r, arriba = false, si, no, conMapa = true }: CartaProps)
           )}
         </View>
       ) : null}
-      <View pointerEvents="none" style={[estilos.info, mapaGrande && { height: 56, paddingTop: 0, paddingBottom: 0, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.82)' }]}>
-        {mapaGrande ? null : <Degradado />}
-        <Text style={[estilos.nombre, mapaGrande && { fontSize: 17.25 }]} numberOfLines={mapaGrande ? 1 : undefined}>{r.nombre}</Text>
-        {!mapaGrande && r.localidad ? <Text style={estilos.localidad}>{`📍 ${r.localidad}`}</Text> : null}
-        {!mapaGrande && meta(r) ? <Text style={estilos.meta}>{meta(r)}</Text> : null}
-        {!mapaGrande && r.motivo ? <Text style={estilos.motivo}>{r.motivo}</Text> : null}
+      </View>
+      <View pointerEvents="box-none" style={estilos.info}>
+        <Text pointerEvents="none" style={[estilos.nombre, { color: c.texto }, arriba && estilos.conFicha]} numberOfLines={2}>{r.nombre}</Text>
+        {arriba ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Ver la ficha de ${r.nombre}`} hitSlop={8}
+            onPress={() => router.push({ pathname: '/restaurante/[id]', params: { id: String(r.id) } })}
+            style={[estilos.verFicha, { borderColor: c.borde, backgroundColor: c.fondo }]}>
+            <Icono nombre="info" tam={14} color={c.texto} />
+            <Text style={[estilos.verFichaTexto, { color: c.texto }]}>Ver ficha</Text>
+          </Pressable>
+        ) : null}
+        {r.localidad ? <Text style={[estilos.localidad, { color: c.texto }]}>{`📍 ${r.localidad}`}</Text> : null}
+        {meta(r) ? <Text style={[estilos.meta, { color: c.textoSuave }]}>{meta(r)}</Text> : null}
+        {r.motivo ? <Text style={[estilos.motivo, { color: c.texto, backgroundColor: c.fondo }]}>{r.motivo}</Text> : null}
       </View>
       {si && no ? (
         <>
@@ -129,7 +130,6 @@ function Carta({ carta: r, arriba = false, si, no, conMapa = true }: CartaProps)
 /** .dz-anadido: la tarjeta, «✓ Añadido a tu lista» y, si algún amigo también lo tiene, «Tienes el mismo gusto que». */
 function Anadido({ carta, alCerrar }: { carta: CartaMatch; alCerrar: () => void }) {
   const c = useColores();
-  const { height } = useWindowDimensions();
   const [tiempo] = useState(() => new Animated.Value(1));
   useEffect(() => {
     Animated.timing(tiempo, { toValue: 0, duration: ANADIDO_MS, useNativeDriver: true }).start();
@@ -142,7 +142,7 @@ function Anadido({ carta, alCerrar }: { carta: CartaMatch; alCerrar: () => void 
       <Pressable accessibilityRole="button" accessibilityLabel="Añadido a tu lista. Cerrar" onPress={alCerrar}
         style={{ flex: 1, padding: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)' }}>
         <View style={{ width: '100%', maxWidth: 340, alignItems: 'center', gap: 12 }}>
-          <View style={{ width: '100%', aspectRatio: 3 / 4, maxHeight: height * 0.52 }}>
+          <View style={{ width: '100%', maxWidth: LADO_MAX }}>
             <Carta carta={carta} conMapa={false} />
           </View>
           <Text style={estilos.ok}>✓ Añadido a tu lista</Text>
@@ -187,6 +187,8 @@ export default function FoodMatch() {
   // ya deslizadas aunque la API aún no haya contestado: una respuesta que llega tarde no las vuelve a traer
   const [decididas] = useState(() => new Set<number>());
   const [pos] = useState(() => new Animated.Value(0));
+  const [hueco, setHueco] = useState({ ancho: 0, alto: 0 });
+  const lado = Math.max(0, Math.min(hueco.ancho, LADO_MAX, hueco.alto - BOTONES_ALTO - INFO_ALTO));
 
   function aplicar(m: Mazo) {
     setCartas(m.tarjetas.filter((t) => !decididas.has(t.id)));
@@ -260,16 +262,17 @@ export default function FoodMatch() {
         fin ? <Info>¡Has visto todos los restaurantes que tenemos! Cada día se analizan sitios nuevos: vuelve en unos días.</Info> : <Cargando />
       ) : null}
       {primera ? (
-        <>
-          <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}
+          onLayout={(e) => setHueco({ ancho: e.nativeEvent.layout.width, alto: e.nativeEvent.layout.height })}>
+          <View style={{ width: lado, height: lado + INFO_ALTO }}>
             {/* las dos con su id como clave y en el mismo sitio: la de debajo, al subir, no se vuelve a montar */}
             {(segunda ? [segunda, primera] : [primera]).map((t) => (t === primera ? (
               <Animated.View key={t.id} {...arrastre.panHandlers}
-                style={[StyleSheet.absoluteFill, { transform: [{ translateX: pos }, { rotate: giro }] }]}>
+                style={[estilos.enPila, { transform: [{ translateX: pos }, { rotate: giro }] }]}>
                 <Carta carta={t} arriba si={si} no={no} />
               </Animated.View>
             ) : (
-              <Animated.View key={t.id} style={[StyleSheet.absoluteFill, { transform: [{ scale: 0.96 }, { translateY: 10 }] }]}>
+              <Animated.View key={t.id} style={[estilos.enPila, { transform: [{ scale: 0.96 }, { translateY: 10 }] }]}>
                 <Carta carta={t} />
               </Animated.View>
             )))}
@@ -284,7 +287,7 @@ export default function FoodMatch() {
               <Text style={{ fontSize: 28, fontFamily: LETRA.negrita, color: '#16A34A' }}>♥</Text>
             </Pressable>
           </View>
-        </>
+        </View>
       ) : null}
       {anadida ? <Anadido carta={anadida} alCerrar={() => setAnadida(null)} /> : null}
     </View>
@@ -293,7 +296,7 @@ export default function FoodMatch() {
 
 const estilos = StyleSheet.create({
   tarjeta: {
-    flex: 1, borderRadius: 20, overflow: 'hidden', borderWidth: 1,
+    borderRadius: 20, overflow: 'hidden', borderWidth: 1,
     shadowColor: '#000', shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 6,
   },
   barras: { position: 'absolute', zIndex: 1, top: 8, left: 10, right: 10, flexDirection: 'row', gap: 4 },
@@ -306,13 +309,20 @@ const estilos = StyleSheet.create({
     position: 'absolute', top: 12, right: 12, width: 36, height: 36, borderRadius: 18, alignItems: 'center',
     justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)',
   },
-  info: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 48, paddingHorizontal: 18, paddingBottom: 16, gap: 4 },
-  nombre: { fontFamily: LETRA.titulo, fontSize: 24, lineHeight: 27.6, color: '#FFFFFF' },
-  localidad: { fontFamily: LETRA.semi, fontSize: 15, color: '#FFFFFF' },
-  meta: { fontFamily: LETRA.normal, fontSize: 14.25, color: '#FFFFFF', opacity: 0.92 },
+  enPila: { position: 'absolute', top: 0, left: 0, right: 0 },
+  info: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 14, gap: 3 },
+  nombre: { fontFamily: LETRA.titulo, fontSize: 22, lineHeight: 26 },
+  conFicha: { paddingRight: 96 },
+  verFicha: {
+    position: 'absolute', top: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999, borderWidth: 1,
+  },
+  verFichaTexto: { fontFamily: LETRA.semi, fontSize: 12.5 },
+  localidad: { fontFamily: LETRA.semi, fontSize: 14.5 },
+  meta: { fontFamily: LETRA.normal, fontSize: 14 },
   motivo: {
     alignSelf: 'flex-start', marginTop: 4, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999, overflow: 'hidden',
-    fontFamily: LETRA.normal, fontSize: 12.3, color: '#FFFFFF', backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    fontFamily: LETRA.normal, fontSize: 12.3,
   },
   sello: {
     position: 'absolute', zIndex: 3, top: 26, paddingVertical: 4, paddingHorizontal: 12, borderWidth: 3, borderRadius: 10,

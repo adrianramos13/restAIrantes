@@ -485,7 +485,9 @@ PESO_GUSTO_EATLIST = 1.5     # en tu eatlist: tienes ganas de ir
 PESO_GUSTO_DESLIZADO = 1.5   # te ha gustado deslizando
 PESO_NO_GUSTA = -1.0         # deslizado a la izquierda
 NOTA_NEUTRA = 3.0            # en "He ido": por encima suma y por debajo resta (5★ = +1,5; 1★ = -1,5)
-PESOS_DESLIZAR = {"cocina": 0.55, "precio": 0.15, "platos": 0.15, "calidad": 0.15}
+PESOS_DESLIZAR = {"cocina": 0.5, "precio": 0.12, "platos": 0.13, "calidad": 0.12, "moda": 0.13}
+MODA_TOPE = 3                # lo guardan en su lista estas personas (o más): cuenta como «de moda» del todo
+MODA_MOTIVO = 2              # desde cuántas personas sale «Lo han guardado N personas»
 AZAR_DESLIZAR = 0.08         # un poco de azar: que no salga siempre lo mismo en el mismo orden
 _PATRON_PLATO = re.compile(r"([^,(]+?)\s*\(\d+\)")
 
@@ -566,8 +568,10 @@ def puntuar_por_gustos(candidatos, perfil, azar):
                               for p in platos_destacados(fila.get("Platos mejor valorados"))) / tope_platos)
         nota = fila.get("Puntuación")
         calidad = 0.0 if nota is None or pd.isna(nota) else float(nota) / 5
+        moda = min(1.0, perfil.get("moda", {}).get(fila.get("ID"), 0) / MODA_TOPE)
         return (PESOS_DESLIZAR["cocina"] * cocina + PESOS_DESLIZAR["precio"] * precio
-                + PESOS_DESLIZAR["platos"] * platos + PESOS_DESLIZAR["calidad"] * calidad + AZAR_DESLIZAR * azar.random())
+                + PESOS_DESLIZAR["platos"] * platos + PESOS_DESLIZAR["calidad"] * calidad
+                + PESOS_DESLIZAR["moda"] * moda + AZAR_DESLIZAR * azar.random())
     return pd.Series([puntos(f) for f in candidatos.to_dict("records")], index=candidatos.index)
 
 
@@ -602,11 +606,32 @@ def intercalar(cerca, lejos, excluir, n, de_cerca=2):
     return elegidos
 
 
+def clave_cadena(nombre):
+    """El nombre sin tildes, mayúsculas ni signos: los locales de una cadena («VIPS», «Vips ») dan la misma."""
+    return re.sub(r"[^a-z0-9]+", " ", _sin_tildes(nombre)).strip()
+
+
+def una_por_cadena(ids, nombre_de, vistas):
+    """`ids` sin los de una cadena (mismo nombre) ya vista ni dos de la misma. Devuelve (ids, cadenas vistas
+    contando estas). Sin nombre no se quita."""
+    fuera, quedan = set(vistas), []
+    for i in ids:
+        cadena = clave_cadena(nombre_de.get(i))
+        if cadena in fuera:
+            continue
+        if cadena:
+            fuera.add(cadena)
+        quedan.append(i)
+    return quedan, fuera
+
+
 def motivo_gusto(fila, perfil):
     """Por qué sale este restaurante, en pocas palabras (o None)."""
     platos = [p for p in platos_destacados(fila.get("Platos mejor valorados")) if perfil["platos"].get(p, 0) > 0]
     if platos:
         return f"Destacan: {', '.join(platos[:2])}"
+    if (guardado := perfil.get("moda", {}).get(fila.get("ID"), 0)) >= MODA_MOTIVO:
+        return f"Lo han guardado {guardado} personas"
     cocina = cocina_de(fila)
     if cocina and perfil["cocinas"].get(cocina, 0) > 0:
         return f"Te suele gustar: {cocina}"

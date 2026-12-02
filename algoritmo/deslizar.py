@@ -3,7 +3,8 @@ Comer hoy -> «Food match» (solo con cuentas y con supabase/014_deslizar.sql): 
 estilo Tinder. Derecha = te gusta (entra en tu lista); izquierda = no te gusta (no vuelve a salir).
 
 Qué sale: los restaurantes del catálogo que no conoces (ni en tu lista, ni en tu eatlist, ni donde has ido, ni ya
-deslizados), ordenados por lo que encajan con tus gustos (logica.perfil_de_gustos / ranking_por_gustos). Se
+deslizados), ordenados por lo que encajan con tus gustos y por lo que más guarda la gente (logica.perfil_de_gustos /
+ranking_por_gustos), y de cada cadena (mismo nombre) solo uno, nunca si ya conoces o deslizaste uno de ella. Se
 mezclan dos de tu zona («De dónde eres» del perfil o tu ubicación) por cada uno de Madrid ciudad; cuando se
 acaban, se amplía la zona y al final se usa el catálogo entero. Cada REORDENAR_CADA decisiones se vuelve a
 ordenar lo que queda con lo que has deslizado.
@@ -14,6 +15,7 @@ por el trigger «decision»; solo se vuelve a ejecutar el fragmento, no la pági
 """
 
 import random
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pandas as pd
@@ -22,7 +24,7 @@ import streamlit as st
 import datos as bd
 from amigos import datos_avatar
 from logica import (PESO_GUSTO_DESLIZADO, PESO_NO_GUSTA, intercalar, mismo_gusto, motivo_gusto, perfil_de_gustos,
-                    ranking_por_gustos)
+                    ranking_por_gustos, clave_cadena, una_por_cadena)
 
 ESTADO = "deslizar"              # session_state: el mazo de esta visita a la pantalla
 DECISION = "deslizar_decision"   # session_state: la última decisión, aún sin guardar ({id, gusta})
@@ -33,6 +35,8 @@ CENTRO_MADRID = (40.4169, -3.7035)   # Puerta del Sol
 # (radio de tu zona, radio de Madrid) en km; None = el catálogo entero. Se pasa a la siguiente al acabarse.
 FASES = ((3.0, 5.0), (12.0, 12.0), (None, None))
 CLAVE_MAZO = "mazo_deslizar"     # key del componente (app.mazo_deslizar)
+SEG_MODA = 3600                  # lo que guarda la gente se vuelve a contar cada hora
+_moda = {"hasta": 0.0, "cuantos": {}}
 
 
 def salir():
@@ -72,9 +76,29 @@ def pantalla(ctx):
     mazo(ctx)
 
 
+def _de_moda(base):
+    """{id: en cuántas listas está}, contado como mucho una vez por hora (son todas las listas de la app)."""
+    if time.monotonic() > _moda["hasta"]:
+        try:
+            _moda["cuantos"] = base.guardados_en_listas()
+        except bd.ErrorSupabase:
+            pass   # sin «de moda» esta vez: el mazo sale igual, por gustos
+        _moda["hasta"] = time.monotonic() + SEG_MODA
+    return _moda["cuantos"]
+
+
+def _cadenas_conocidas(ctx, deslizados):
+    """Nombres de lo que ya conoces (lista, eatlist, visitas) y de lo que has deslizado alguna vez."""
+    nombres = [n for df, _ in ctx["fuentes"] if df is not None and not df.empty for n in df.get("Nombre", [])]
+    if deslizados:
+        nombres += list(ctx["bd"].nombres_de(deslizados).values())
+    return {c for c in map(clave_cadena, nombres) if c}
+
+
 def empezar(ctx):
-    vistos = set(ctx["excluir"]) | set(ctx["bd"].deslizados_de(ctx["usuario"]))
-    est = {"fase": 0, "pool": pd.DataFrame(columns=["ID"]), "cerca": pd.DataFrame(), "lejos": pd.DataFrame(),
+    deslizados = set(ctx["bd"].deslizados_de(ctx["usuario"]))
+    vistos = set(ctx["excluir"]) | deslizados
+    est = {"cadenas": _cadenas_conocidas(ctx, deslizados), "moda": _de_moda(ctx["bd"]), "fase": 0, "pool": pd.DataFrame(columns=["ID"]), "cerca": pd.DataFrame(), "lejos": pd.DataFrame(),
            "orden_cerca": [], "orden_lejos": [], "pendientes": [], "vistos": vistos, "gustados": [],
            "descartados": [], "decisiones": 0, "fin": False, "lista": ctx["lista"], "azar": random.Random()}
     _cargar_fase(est, ctx)
@@ -98,8 +122,9 @@ def _cargar_fase(est, ctx):
 
 def _perfil(est, ctx):
     pool = est["pool"]
-    return perfil_de_gustos(ctx["fuentes"] + [(pool[pool["ID"].isin(est["gustados"])], PESO_GUSTO_DESLIZADO),
-                                              (pool[pool["ID"].isin(est["descartados"])], PESO_NO_GUSTA)])
+    return {**perfil_de_gustos(ctx["fuentes"] + [(pool[pool["ID"].isin(est["gustados"])], PESO_GUSTO_DESLIZADO),
+                                                 (pool[pool["ID"].isin(est["descartados"])], PESO_NO_GUSTA)]),
+            "moda": est["moda"]}
 
 
 def _ordenar(est, ctx):
@@ -113,7 +138,9 @@ def rellenar(est, ctx):
     while len(est["pendientes"]) <= PEDIR_CON and not est["fin"]:
         nuevos = intercalar(est["orden_cerca"], est["orden_lejos"], est["vistos"], POR_TANDA)
         est["vistos"].update(nuevos)
-        est["pendientes"] += nuevos
+        nombre_de = dict(zip(est["pool"]["ID"], est["pool"].get("Nombre", [None] * len(est["pool"]))))
+        quedan, est["cadenas"] = una_por_cadena(nuevos, nombre_de, est["cadenas"])   # un local por cadena
+        est["pendientes"] += quedan
         if len(nuevos) < POR_TANDA:   # esta fase se ha acabado
             if est["fase"] + 1 < len(FASES):
                 est["fase"] += 1
