@@ -288,14 +288,14 @@ def _mis_visitas(bd, correo):
 
 
 # ----------------------- enlaces para compartir ----------------------- #
-# WhatsApp solo hace pulsables los enlaces http(s), no dondecomemos:// ni exp://: se comparte esta página, que
+# WhatsApp solo hace pulsables los enlaces http(s), no usmea:// ni exp://: se comparte esta página, que
 # manda a la app. Solo acepta enlaces de la propia app (que nadie la use para llevar a otra web).
 # ponytail: con Expo Go solo va en la wifi del PC; al publicar, con la API en https, vale para todos.
-_ENLACE_APP = re.compile(r"(dondecomemos://|exp://[0-9.]{7,15}:[0-9]{2,5}/--/)(restaurante/[0-9]{1,9}|persona/[A-Za-z0-9_.]{1,30})")
+_ENLACE_APP = re.compile(r"(usmea://|exp://[0-9.]{7,15}:[0-9]{2,5}/--/)(restaurante/[0-9]{1,9}|persona/[A-Za-z0-9_.]{1,30})")
 _PAGINA_ABRIR = """<!doctype html><html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>¿Dónde comemos?</title></head>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Usmea</title></head>
 <body style="font-family:system-ui;text-align:center;padding:48px 16px">
-<p>Abriendo ¿Dónde comemos?…</p><p><a href="{0}" style="font-size:18px">Abrir en la app</a></p>
+<p>Abriendo Usmea…</p><p><a href="{0}" style="font-size:18px">Abrir en la app</a></p>
 <script>location.href = "{0}";</script></body></html>"""
 
 
@@ -303,7 +303,7 @@ _PAGINA_ABRIR = """<!doctype html><html lang="es"><head><meta charset="utf-8">
 def abrir_en_la_app(tipo: Literal["restaurante", "persona"], valor: str = Path(max_length=30),
                     app_url: str = Query("", alias="app", max_length=120)):
     destino = f"{tipo}/{valor}"
-    enlace = app_url if (m := _ENLACE_APP.fullmatch(app_url)) and m.group(2) == destino else f"dondecomemos://{destino}"
+    enlace = app_url if (m := _ENLACE_APP.fullmatch(app_url)) and m.group(2) == destino else f"usmea://{destino}"
     if not _ENLACE_APP.fullmatch(enlace):
         raise HTTPException(404, "Ese enlace no existe.")
     return HTMLResponse(_PAGINA_ABRIR.replace("{0}", enlace))   # el patrón no deja pasar comillas ni < >

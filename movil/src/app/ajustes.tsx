@@ -4,6 +4,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -177,6 +178,8 @@ function PreferenciasComer({ yo, alCambiar, avisar }: { yo: Yo; alCambiar: () =>
 }
 
 /** La gente que has bloqueado (solo si hay alguien), con «Desbloquear». */
+const WEB = 'https://adrianramos13.github.io/restAIrantes';   // GitHub Pages, carpeta docs/
+
 function Bloqueados() {
   const lista = useCarga(() => api<{ bloqueados: (Persona & { id: number })[] }>('GET', '/bloqueos'), []);
   const a = useGuardar(lista.recargar);
@@ -259,6 +262,9 @@ export default function Ajustes() {
             <Separador />
             <Bloqueados />
             <Cuenta yo={d} alCambiar={yo.recargar} />
+            <Separador />
+            <Boton texto="Política de privacidad" tipo="texto" alPulsar={() => openBrowserAsync(`${WEB}/privacidad`)} />
+            <Boton texto="Ayuda y soporte" tipo="texto" alPulsar={() => openBrowserAsync(`${WEB}/soporte`)} />
           </>
         )}
       </Pantalla>

@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "¿Dónde comemos?",
-    "slug": "donde-comemos",
+    "name": "Usmea",
+    "slug": "usmea",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "dondecomemos",
+    "scheme": "usmea",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
