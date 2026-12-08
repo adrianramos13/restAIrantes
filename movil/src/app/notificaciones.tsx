@@ -71,7 +71,8 @@ function UnaNotificacion({ n, alAcabar }: { n: Notificacion; alAcabar: (aviso?: 
                 textAlignVertical: 'top' }} />
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 15 }}>
-            <Boton tipo="primario" texto="Guardar" icono="check_circle" cargando={ocupado} style={{ flex: 1 }} alPulsar={() => hacer(true)} />
+            <Boton tipo="primario" texto="Guardar" icono="check_circle" cargando={ocupado} style={{ flex: 1 }}
+              desactivado={nota === null} alPulsar={() => hacer(true)} />
             <Boton texto="Cancelar" tipo="texto" ancho="contenido" alPulsar={() => setAbierta(false)} />
           </View>
         </>

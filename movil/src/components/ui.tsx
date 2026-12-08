@@ -42,6 +42,7 @@ export function Pantalla({ children, recargando = false, alRecargar, conCabecera
       contentContainerStyle={[estilos.pantalla, { paddingTop: conCabecera ? ESPACIO : zona.top + ESPACIO },
         margen !== undefined && { paddingHorizontal: margen }]}
       keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets   // iOS: el campo en el que escribes sube por encima del teclado
       refreshControl={alRecargar ? <RefreshControl refreshing={recargando} onRefresh={alRecargar} /> : undefined}>
       {children}
     </ScrollView>
@@ -494,7 +495,7 @@ export function Capa({ visible, titulo, alCerrar, children }: {
       <View style={estilos.veloCapa}>
         <View style={[estilos.capa, { backgroundColor: c.fondo, borderColor: c.texto === '#1F1A14' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.12)' }]}>
           <ScrollView contentContainerStyle={{ gap: HUECO, paddingTop: 8, paddingBottom: 20, paddingHorizontal: 20 }}
-            keyboardShouldPersistTaps="handled">
+            keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text style={[estilos.tituloCapa, { color: c.texto }]}>{titulo}</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={10} onPress={alCerrar}>

@@ -175,7 +175,8 @@ function CapaVisita({ ficha, alCerrar, alGuardar }: { ficha: Ficha; alCerrar: ()
       <ConQuien id={ficha.id} elegidos={con} alCambiar={setCon} />
       {error ? <Info tipo="error">{error}</Info> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: HUECO }}>
-        <Boton texto="Guardar" tipo="primario" icono="check_circle" cargando={ocupado} style={{ flex: 1 }} alPulsar={() => hacer(false)} />
+        <Boton texto="Guardar" tipo="primario" icono="check_circle" cargando={ocupado} style={{ flex: 1 }}
+          desactivado={nota === null} alPulsar={() => hacer(false)} />
         {v ? <Boton texto="Ya no he ido" tipo="texto" icono="close" ancho="contenido" alPulsar={() => hacer(true)} /> : null}
       </View>
     </Capa>

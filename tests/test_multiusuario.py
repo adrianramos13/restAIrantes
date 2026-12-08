@@ -553,8 +553,8 @@ def test_registrar_visita_actualiza_la_que_hubiera(monkeypatch):
     assert (metodo, tabla, params) == ("POST", "visitas", {"on_conflict": "usuario,restaurante_id"})
     assert {k: cuerpo[k] for k in ("usuario", "restaurante_id", "nota", "comentario")} == {
         "usuario": "ana@x.com", "restaurante_id": 7, "nota": 4.5, "comentario": "Las croquetas"}
-    bd_.registrar_visita("ana@x.com", 7)
-    assert llamadas[-1][3]["nota"] is None and llamadas[-1][3]["comentario"] is None
+    bd_.registrar_visita("ana@x.com", 7, 4)
+    assert llamadas[-1][3]["nota"] == 4 and llamadas[-1][3]["comentario"] is None
     bd_.quitar_visita("ana@x.com", 7)
     assert llamadas[-1][:3] == ("DELETE", "visitas", {"usuario": "eq.ana@x.com", "restaurante_id": "eq.7"})
 
@@ -567,7 +567,7 @@ def test_fecha_de_la_visita():
     assert datos.momento_visita(None)[:10] == datos._ahora()[:10]                   # sin decir: ahora
 
 
-@pytest.mark.parametrize("nota", [0, 0.3, 4.25, 5.5, 6, True, "4"])
+@pytest.mark.parametrize("nota", [None, 0, 0.3, 4.25, 5.5, 6, True, "4"])   # None: las estrellas son obligatorias
 def test_nota_no_valida(nota):
     with pytest.raises(ValueError):
         datos.validar_nota(nota)
@@ -758,6 +758,20 @@ def abrir_ventana_he_ido(at, id_restaurante):
     return at
 
 
+def poner_estrellas(at, clave, nota, ficha=None):
+    """Como tocar el componente de estrellas (app.estrellas lee session_state[clave].nota) y que se redibuje la
+    ventana (la ficha `ficha` o, sin ella, las notificaciones) con «Guardar» ya activo."""
+    from types import SimpleNamespace
+    for _ in range(2):   # antes de correr y después, para el clic siguiente (el componente no guarda nada solo)
+        at.session_state[clave] = SimpleNamespace(nota=nota)
+        if ficha is None:
+            abrir_notificaciones(at)
+        else:
+            at.session_state["ficha_abrir"] = ficha
+        if _ == 0:
+            at.run()
+
+
 def test_he_ido_desde_la_ficha(multiusuario):
     at = correr(seccion="inicio")
     _, id_restaurante, _ = at.session_state["sugerencia"]
@@ -768,9 +782,12 @@ def test_he_ido_desde_la_ficha(multiusuario):
     assert at.date_input(key=f"fecha_visita_{id_restaurante}")              # estrellas, fecha, comentario...
     at.text_area(key=f"comentario_visita_{id_restaurante}").input("Las croquetas")
     at.session_state["ficha_abrir"] = id_restaurante
+    assert at.button(key=f"visita_guardar_{id_restaurante}").disabled     # sin estrellas no se puede guardar
+    poner_estrellas(at, f"nota_visita_{id_restaurante}", 4.5, ficha=id_restaurante)
+    at.session_state["ficha_abrir"] = id_restaurante
     at.button(key=f"visita_guardar_{id_restaurante}").click().run()
     assert not at.exception, [e.value for e in at.exception]
-    assert multiusuario["visitas_guardadas"] == [("ana@ejemplo.com", id_restaurante, None, "Las croquetas")]
+    assert multiusuario["visitas_guardadas"] == [("ana@ejemplo.com", id_restaurante, 4.5, "Las croquetas")]
 
 
 VISITA_LUIS = {"usuario": "luis@x.com", "nota": 4.5, "comentario": "Las bravas",
@@ -1273,6 +1290,8 @@ def test_he_ido_lo_quita_de_la_eatlist(multiusuario):
     at.session_state["ficha_abrir"] = id_restaurante
     at.run()
     abrir_ventana_he_ido(at, id_restaurante)
+    poner_estrellas(at, f"nota_visita_{id_restaurante}", 4, ficha=id_restaurante)
+    at.session_state["ficha_abrir"] = id_restaurante
     at.button(key=f"visita_guardar_{id_restaurante}").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert multiusuario["eatlists_guardadas"] == [[901, 902, 903]]      # ya has ido: fuera de la eatlist
@@ -1702,7 +1721,7 @@ def test_invitaciones_de_comensal_en_la_base_de_datos(monkeypatch):
     assert (m2, t2, p2) == ("DELETE", "invitaciones_visita", {"de": "eq.ana@x.com", "para": "eq.luis@x.com",
                                                               "restaurante_id": "eq.7"})
     llamadas.clear()
-    bd_.registrar_visita("ana@x.com", 7)
+    bd_.registrar_visita("ana@x.com", 7, 4)
     assert "anadido_por" not in llamadas[0][3]                              # funciona sin 011_comensales.sql
 
 
@@ -1717,6 +1736,7 @@ def test_he_ido_con_un_amigo_le_pregunta_a_el(multiusuario):
     assert elegir.options == ["Luis · @luis"]                              # solo amigos aceptados y sin correos
     at.session_state["ficha_abrir"] = id_restaurante
     elegir.select(0).run()
+    poner_estrellas(at, f"nota_visita_{id_restaurante}", 4, ficha=id_restaurante)
     at.session_state["ficha_abrir"] = id_restaurante
     at.button(key=f"visita_guardar_{id_restaurante}").click().run()
     assert not at.exception, [e.value for e in at.exception]
@@ -1768,6 +1788,7 @@ def test_aceptar_invitacion_desde_las_notificaciones(multiusuario, monkeypatch):
     assert str(fecha.value) == "2026-10-12" and fecha.disabled              # la que puso Luis, sin poder cambiarla
     assert not any(m.label == "Con quién fuiste" for m in at.multiselect)  # ni con quién fuiste
     abrir_notificaciones(at).text_area(key=f"comentario_invitacion_0_{id_restaurante}").input("Muy rico")
+    poner_estrellas(at, f"nota_invitacion_0_{id_restaurante}", 4)
     abrir_notificaciones(at).button(key="invitacion_guardar_0").click().run()
     assert not at.exception, [e.value for e in at.exception]
     (u, de, i, nota, comentario, fecha), = multiusuario["invitaciones_aceptadas"]

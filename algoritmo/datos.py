@@ -277,9 +277,9 @@ LARGO_MAX_COMENTARIO = 280   # el mismo límite que la tabla visitas
 
 
 def validar_nota(nota):
-    """Nota de "He ido": None, o de 0,5 a 5 en pasos de media estrella. ValueError si no vale."""
+    """Nota de "He ido": obligatoria, de 0,5 a 5 en pasos de media estrella. ValueError si no vale."""
     if nota is None:
-        return None
+        raise ValueError("Pon las estrellas: ¿qué tal fue?")
     if isinstance(nota, bool) or not isinstance(nota, (int, float)) or not 0.5 <= nota <= 5 or (nota * 2) % 1:
         raise ValueError("La nota tiene que ir de 0,5 a 5 estrellas, en medias estrellas.")
     return float(nota)

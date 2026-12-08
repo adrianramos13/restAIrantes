@@ -550,7 +550,7 @@ def capa_visita(id_restaurante, visita, abierta):
         nuevos = selector_comensales(id_restaurante)
         with st.container(horizontal=True, vertical_alignment="center"):
             guardar = st.button("Guardar", type="primary", icon=":material/check_circle:", width="stretch",
-                                key=f"visita_guardar_{id_restaurante}")
+                                key=f"visita_guardar_{id_restaurante}", disabled=nota is None)   # estrellas obligatorias
             quitar = visita is not None and st.button("Ya no he ido", type="tertiary", icon=":material/close:",
                                                       key=f"quitar_visita_{id_restaurante}")
     if not (guardar or quitar):
@@ -753,7 +753,7 @@ def _aceptar_invitacion(inv, rid, dia, n):
                               key=f"comentario_invitacion_{n}_{rid}", placeholder="Lo que más te gustó (opcional)")
     with st.container(horizontal=True):
         guardar = st.button("Guardar", type="primary", icon=":material/check_circle:", width="stretch",
-                            key=f"invitacion_guardar_{n}")
+                            key=f"invitacion_guardar_{n}", disabled=nota is None)
         st.button("Cancelar", type="tertiary", key=f"invitacion_cancelar_{n}",
                   on_click=lambda: st.session_state.pop("notificacion_abierta", None))
     if not guardar:
