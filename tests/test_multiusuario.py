@@ -249,6 +249,7 @@ def multiusuario(monkeypatch):
     monkeypatch.setattr(datos.Supabase, "amistades_aceptadas_de", lambda self, us: estado["amistades_amigos"])
     monkeypatch.setattr(datos.Supabase, "gente_cerca", lambda self, lat, lon, radio, excepto: estado["cerca"])
     monkeypatch.setattr(datos.Supabase, "bloqueados_de", lambda self, u: set())
+    monkeypatch.setattr(datos.Supabase, "fotos_predeterminadas", lambda self, n: [])
     monkeypatch.setattr(datos.Supabase, "perfiles_de", lambda self, us: {u: estado["perfiles"][u] for u in us
                                                                          if u in estado["perfiles"]})
     monkeypatch.setattr(datos.Supabase, "solicitar_amistad", lambda self, de, a: estado["solicitudes"].append((de, a)))

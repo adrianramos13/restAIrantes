@@ -1103,6 +1103,8 @@ def fotos_portada(maestro=None):
     if "fotos_portada" not in st.session_state:
         if BD is not None:
             archivos = [] if maestro is None or maestro.empty else maestro["Imagen archivo"].dropna().tolist()
+            if maestro is not None and len(archivos) < bd.FOTOS_PORTADA_MIN:   # None: aún sin entrar
+                archivos = BD.fotos_predeterminadas(FOTOS_PORTADA)
             todas = [BD.url_foto(a) for a in archivos]
         else:
             todas = miniaturas_portada()

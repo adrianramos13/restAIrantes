@@ -38,6 +38,9 @@ class BDFalsa:
     def url_foto(self, archivo):
         return f"https://fotos.ejemplo/{archivo}"
 
+    def fotos_predeterminadas(self, cuantas):
+        return [f"predeterminadas/{n}.jpg" for n in range(cuantas)]
+
     def perfil_de(self, usuario):
         return {"nombre": "Yo", "alias": "yo", "foto": None, **self.perfil} if usuario == YO else None
 
@@ -201,10 +204,14 @@ def test_yo(cliente):
     assert yo["preferencias"]["transporte"] == "En coche"
 
 
-def test_inicio_fotos_de_la_cinta_y_sin_idea_con_pocas_menciones(cliente):
+def test_inicio_fotos_de_la_cinta_y_sin_idea_con_pocas_menciones(cliente, monkeypatch):
     r = cliente.get("/inicio").json()
-    assert sorted(r["portada"]) == ["https://fotos.ejemplo/restaurantes/1.jpg", "https://fotos.ejemplo/restaurantes/2.jpg"]
-    assert r["idea"] is None   # cada plato sale una vez: sugerencia_plato pide al menos 2 menciones buenas
+    # 2 fotos propias (< FOTOS_PORTADA_MIN): la cinta lleva las predeterminadas, siempre las mismas
+    assert sorted(r["portada"]) == sorted(f"https://fotos.ejemplo/predeterminadas/{n}.jpg" for n in range(14))
+    assert r["idea"] is None
+    monkeypatch.setattr(principal.datos, "FOTOS_PORTADA_MIN", 2)   # ya tiene bastantes: las suyas
+    r = cliente.get("/inicio").json()
+    assert sorted(r["portada"]) == ["https://fotos.ejemplo/restaurantes/1.jpg", "https://fotos.ejemplo/restaurantes/2.jpg"]   # cada plato sale una vez: sugerencia_plato pide al menos 2 menciones buenas
 
 
 def test_buscar_solo_los_que_cumplen_todo(cliente):

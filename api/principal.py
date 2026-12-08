@@ -458,6 +458,8 @@ def inicio(evitar: Annotated[str | None, Query(max_length=80)] = None,
     """Inicio de Streamlit: fotos de la cinta (de tu lista, al azar) y «Una idea para hoy» (app.idea_del_dia)."""
     maestro, df_platos, _ = mi_lista(bd, u["correo"])
     archivos = maestro["Imagen archivo"].dropna().tolist() if "Imagen archivo" in maestro else []
+    if len(archivos) < datos.FOTOS_PORTADA_MIN:
+        archivos = bd.fotos_predeterminadas(FOTOS_PORTADA)
     portada = [bd.url_foto(a) for a in random.sample(archivos, min(FOTOS_PORTADA, len(archivos)))]
     sugerida = sugerencia_plato(maestro, df_platos, random.Random(), evitar=evitar)
     idea = None

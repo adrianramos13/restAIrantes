@@ -24,6 +24,7 @@ import requests
 from logica import COL_ANADIDO, METROS_POR_GRADO, localidad_por_vecinos
 
 BUCKET_FOTOS = "fotos"
+FOTOS_PORTADA_MIN = 5   # con menos fotos propias, la cinta de la portada usa las predeterminadas
 # Supabase.localidades: en el centro sobran vecinos a 150 m (mismo resultado que 250 m, la mitad de tiempo: ~1 s por
 # tanda de 15); en el campo no hay ninguno y se mira a 1,5 km
 RADIOS_LOCALIDAD_M = (150, 1500)
@@ -1075,6 +1076,13 @@ class Supabase:
             "select": "id,datos,platos,imagen", "order": "id",
             "and": f"(lat.gte.{a:.6f},lat.lte.{b:.6f},lon.gte.{c:.6f},lon.lte.{d:.6f})"}, limite)
         return filas_a_dataframes([{"posicion": i, "restaurantes": f} for i, f in enumerate(filas)])
+
+    def fotos_predeterminadas(self, cuantas):
+        """Fotos de la cinta para quien aún no tiene FOTOS_PORTADA_MIN propias: las primeras del catálogo
+        (siempre las mismas)."""
+        filas = self._rest("GET", "restaurantes", params={"select": "imagen", "imagen": "not.is.null",
+                                                          "order": "id.asc", "limit": cuantas})
+        return [f["imagen"] for f in filas]
 
     def cocinas_del_catalogo(self):
         """(cocinas distintas, nº de restaurantes) de todo el catálogo, sin bajarse sus datos."""

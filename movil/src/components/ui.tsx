@@ -155,9 +155,10 @@ interface CampoProps extends TextInputProps {
 }
 
 /** st.text_input: etiqueta pequeña y la caja (fondo secundario, borde, 38 px, texto de 13,125 px). */
-export function Campo({ etiqueta, ayuda, icono, style, ...resto }: CampoProps) {
+export function Campo({ etiqueta, ayuda, icono, style, secureTextEntry, ...resto }: CampoProps) {
   const c = useColores();
   const [enfocado, setEnfocado] = useState(false);
+  const [verClave, setVerClave] = useState(false);   // contraseñas: el ojo de la derecha la enseña u oculta
   return (
     <View>
       {etiqueta ? <Etiqueta texto={etiqueta} ayuda={ayuda} /> : null}
@@ -169,8 +170,15 @@ export function Campo({ etiqueta, ayuda, icono, style, ...resto }: CampoProps) {
           onFocus={() => setEnfocado(true)}
           onBlur={() => setEnfocado(false)}
           style={[estilos.campo, { color: c.texto }, style]}
+          secureTextEntry={secureTextEntry && !verClave}
           {...resto}
         />
+        {secureTextEntry ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={verClave ? 'Ocultar contraseña' : 'Ver contraseña'}
+            onPress={() => setVerClave(!verClave)} hitSlop={10} style={{ paddingHorizontal: 10 }}>
+            <Icono nombre={verClave ? 'visibility_off' : 'visibility'} tam={20} color={c.textoSuave} />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

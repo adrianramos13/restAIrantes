@@ -256,7 +256,14 @@ export async function api<T>(metodo: Metodo, ruta: string, cuerpo?: unknown, par
     }
   }
   if (!r.ok) throw new ErrorApi(await mensajeDeError(r), r.status);
+  if (metodo !== 'GET' && ruta !== '/buscar') cambios += 1;   // /buscar es POST pero solo lee
   return (await r.json()) as T;
+}
+
+let cambios = 0;
+/** Cuántas veces se ha cambiado algo en el servidor: useCarga recarga al volver a una pantalla si ha subido. */
+export function versionDatos(): number {
+  return cambios;
 }
 
 export function mensaje(error: unknown): string {
