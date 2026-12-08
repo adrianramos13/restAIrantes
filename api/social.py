@@ -4,15 +4,17 @@ notificaciones (un amigo dice que fuisteis juntos), con quién fuiste a un sitio
 perfil y borrar tu cuenta. A los demás se les nombra por su @alias: su correo solo se usa aquí dentro y nunca sale.
 """
 
+import logging
 import threading
 import time
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
 import amigos
+import avisos
 import datos
 import deslizar
 import tarjetas
@@ -23,7 +25,8 @@ from logica import (PESO_GUSTO_EATLIST, PESO_GUSTO_LISTA, cocina_favorita, compa
 from servicios import geocodificar_direccion
 
 rutas = APIRouter()
-Alias = Annotated[str, Path(pattern=r"^[a-z0-9_.]{3,20}$")]   # datos.ALIAS_VALIDO
+log = logging.getLogger(__name__)
+Alias =Annotated[str, Path(pattern=r"^[a-z0-9_.]{3,20}$")]   # datos.ALIAS_VALIDO
 MAX_PERSONAS = 30
 
 
@@ -149,13 +152,54 @@ def perfil_de_persona(alias: Alias, u=Depends(usuario_actual), bd=Depends(obtene
             "en_comun": tarjetas.tarjetas(mia[mia["ID"].isin(comunes)].head(amigos.EN_MINI_PERFIL), bd) if comunes else []}
 
 
+def _avisar_amistad(bd, de, para):
+    """Notificación push a `para`: «Nombre (@alias) quiere ser tu amigo». En segundo plano y sin romper nada si
+    falla (Expo caído, 018_notificaciones.sql sin ejecutar...)."""
+    try:
+        p = bd.perfil_de(de) or {}
+        avisos.enviar(bd, {para: avisos.aviso_amistad(amigos._nombre(p), p.get("alias"))})
+    except Exception as e:   # noqa: BLE001 — la solicitud ya está guardada; el aviso es un extra
+        log.warning("aviso de amistad sin mandar: %s", type(e).__name__)
+
+
 @rutas.post("/personas/{alias}/amistad", dependencies=[Depends(limite("amistad", 30, 3600))])
-def pedir_amistad(alias: Alias, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
-    """Envía una solicitud (si esa persona ya te la había enviado, sois amigos directamente)."""
+def pedir_amistad(alias: Alias, tareas: BackgroundTasks, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    """Envía una solicitud (si esa persona ya te la había enviado, sois amigos directamente) y se lo notifica."""
     correo_otro, _ = _por_alias(bd, u["correo"], alias)
     estado = validado(bd.solicitar_amistad, u["correo"], correo_otro)
     _cambiado()
+    if estado == "pendiente":
+        tareas.add_task(_avisar_amistad, bd, u["correo"], correo_otro)
     return {"estado": "amigo" if estado == "aceptada" else "enviada"}
+
+
+class Dispositivo(BaseModel):
+    token: str = Field(pattern=avisos.TOKEN_VALIDO.pattern)
+    plataforma: Literal["ios", "android"] | None = None
+
+
+@rutas.post("/dispositivos", dependencies=[Depends(limite("dispositivos", 60, 3600))])
+def registrar_dispositivo(cuerpo: Dispositivo, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    """La app se ha abierto con permiso de notificaciones: este móvil recibe los avisos de esta cuenta (y cuenta
+    como «ha entrado hoy» para el aviso de 2 semanas sin entrar)."""
+    try:
+        bd.guardar_dispositivo(u["correo"], cuerpo.token, cuerpo.plataforma)
+    except datos.ErrorSupabase as e:
+        if datos._falta_tabla(e):   # 018_notificaciones.sql sin ejecutar: la app sigue igual, sin avisos
+            return {"ok": False}
+        raise
+    return {"ok": True}
+
+
+@rutas.post("/dispositivos/quitar")
+def quitar_dispositivo(cuerpo: Dispositivo, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+    """Al cerrar sesión: ese móvil deja de recibir los avisos de esta cuenta (solo si el token era suyo)."""
+    try:
+        bd.borrar_dispositivo(cuerpo.token, u["correo"])
+    except datos.ErrorSupabase as e:
+        if not datos._falta_tabla(e):
+            raise
+    return {"ok": True}
 
 
 @rutas.post("/personas/{alias}/aceptar")

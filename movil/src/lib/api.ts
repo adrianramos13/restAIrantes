@@ -256,7 +256,8 @@ export async function api<T>(metodo: Metodo, ruta: string, cuerpo?: unknown, par
     }
   }
   if (!r.ok) throw new ErrorApi(await mensajeDeError(r), r.status);
-  if (metodo !== 'GET' && ruta !== '/buscar') cambios += 1;   // /buscar es POST pero solo lee
+  // /buscar es POST pero solo lee; /dispositivos solo registra el móvil para las notificaciones
+  if (metodo !== 'GET' && ruta !== '/buscar' && !ruta.startsWith('/dispositivos')) cambios += 1;
   return (await r.json()) as T;
 }
 

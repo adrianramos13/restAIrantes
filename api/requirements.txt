@@ -2,3 +2,4 @@
 -r ../requirements.txt
 fastapi
 uvicorn
+tzdata   # zonas horarias para algoritmo/avisos.py (la imagen slim de Docker puede no traerlas)

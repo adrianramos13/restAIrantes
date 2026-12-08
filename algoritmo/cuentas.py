@@ -128,6 +128,17 @@ class Cuentas:
             raise ErrorCuenta("No se ha podido borrar la cuenta ahora mismo. Inténtalo en un momento.")
         self._pedir("DELETE", f"/admin/users/{id_usuario}")
 
+    def usuarios(self):
+        """[{correo, creado}] de las cuentas con el correo confirmado (API de administración, clave de servicio)."""
+        filas, pagina = [], 1
+        while True:
+            nuevos = self._pedir("GET", "/admin/users", params={"page": pagina, "per_page": 1000}).get("users", [])
+            filas += [{"correo": u["email"].lower(), "creado": u.get("created_at")}
+                      for u in nuevos if u.get("email") and u.get("email_confirmed_at")]
+            if len(nuevos) < 1000:
+                return filas
+            pagina += 1
+
     def salir(self, token_acceso):
         try:
             self._pedir("POST", "/logout", token=token_acceso)

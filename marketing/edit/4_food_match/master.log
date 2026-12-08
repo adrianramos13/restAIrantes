@@ -1,0 +1,11 @@
+input: -19.4 LUFS, peak -3.8 dBFS, noise floor -95.4 dBFS → noise reduction no
+sound: pop.wav at 0.05 s (pop en tinder), gain -14.9 dB
+sound: swipe.wav at 3.46 s (swipe en c1x), gain -14.9 dB
+sound: swipe.wav at 5.58 s (swipe en c2x), gain -14.9 dB
+sound: ding.wav at 7.50 s (ding en c3x), gain -14.9 dB
+sound: ding.wav at 9.55 s (ding en c4x), gain -14.9 dB
+sound: pop.wav at 10.79 s (pop en lista), gain -14.9 dB
+sound: whoosh.wav at 12.74 s (whoosh en fm), gain -14.9 dB
+scene sounds: 7, 12 dB under the reference peak (-3.9 dBFS)
+output: -14.7 LUFS, true peak -1.4 dBFS, video 16.77 s, audio 16.75 s (input 16.77 s) → OK
+file: ../reels-out/4_food_match_voz.mp4

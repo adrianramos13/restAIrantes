@@ -1,0 +1,14 @@
+input: -18.9 LUFS, peak -3.9 dBFS, noise floor -93.7 dBFS → noise reduction no
+sound: notificacion.wav at 0.05 s (notificacion en grupo), gain -15.0 dB
+sound: notificacion.wav at 2.37 s (notificacion en m1), gain -15.0 dB
+sound: notificacion.wav at 3.58 s (notificacion en m2), gain -15.0 dB
+sound: notificacion.wav at 4.87 s (notificacion en m3), gain -15.0 dB
+sound: whoosh.wav at 6.62 s (whoosh en m43), gain -15.0 dB
+sound: rayado.wav at 8.50 s (rayado en grito), gain -15.0 dB
+sound: golpe.wav at 9.78 s (golpe en broma), gain -15.0 dB
+sound: ding.wav at 10.85 s (ding en taberna), gain -15.0 dB
+sound: notificacion.wav at 13.46 s (notificacion en croquetas), gain -15.0 dB
+sound: golpe.wav at 15.37 s (golpe en resuelto), gain -15.0 dB
+scene sounds: 10, 12 dB under the reference peak (-4.0 dBFS)
+output: -14.3 LUFS, true peak -1.5 dBFS, video 19.50 s, audio 19.50 s (input 19.50 s) → OK
+file: ../reels-out/2_me_da_igual_voz.mp4

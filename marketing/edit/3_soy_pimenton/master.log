@@ -1,0 +1,13 @@
+input: -18.4 LUFS, peak -3.9 dBFS, noise floor -94.4 dBFS → noise reduction no
+sound: golpe.wav at 0.05 s (golpe en para), gain -15.0 dB
+sound: whoosh.wav at 3.37 s (whoosh en soy), gain -15.0 dB
+sound: olfateo.wav at 5.36 s (olfateo en huelo), gain -15.0 dB
+sound: swipe.wav at 6.32 s (swipe en lista), gain -15.0 dB
+sound: ding.wav at 8.01 s (ding en donde), gain -15.0 dB
+sound: pop.wav at 9.77 s (pop en cerca), gain -15.0 dB
+sound: pop.wav at 10.53 s (pop en precio), gain -15.0 dB
+sound: pop.wav at 11.52 s (pop en pedir), gain -15.0 dB
+sound: whoosh.wav at 12.64 s (whoosh en usmea), gain -15.0 dB
+scene sounds: 9, 12 dB under the reference peak (-4.0 dBFS)
+output: -14.0 LUFS, true peak -1.5 dBFS, video 16.90 s, audio 16.90 s (input 16.90 s) → OK
+file: ../reels-out/3_soy_pimenton_voz.mp4

@@ -516,6 +516,8 @@ class Supabase:
                  ("invitaciones_visita", {"or": f"(de.eq.{u},para.eq.{u})"}, True),
                  ("bloqueos", {"or": f"(usuario.eq.{u},bloqueado.eq.{u})"}, True),
                  ("denuncias", {"or": f"(denunciante.eq.{u},denunciado.eq.{u})"}, True),
+                 ("dispositivos", {"usuario": f"eq.{usuario}"}, True),
+                 ("avisos_enviados", {"usuario": f"eq.{usuario}"}, True),
                  ("listas", {"usuario": f"eq.{usuario}"}, False), ("perfiles", {"usuario": f"eq.{usuario}"}, False)]
         for tabla, filtro, opcional in pasos:
             try:
@@ -630,6 +632,56 @@ class Supabase:
     def quitar_amistad(self, usuario, otro):
         """Deja de ser amigo (o cancela una solicitud enviada), en cualquiera de los dos sentidos."""
         self._rest("DELETE", "amistades", params={"or": _par(usuario, otro)})
+
+    # ---------------- notificaciones push (supabase/018_notificaciones.sql) ----------------
+
+    def guardar_dispositivo(self, usuario, token, plataforma):
+        """La app se ha abierto en el móvil `token` con la cuenta `usuario` (visto_en = ahora). Si el token era de
+        otra cuenta (se cambió de sesión en ese móvil), pasa a esta: los avisos van a quien está dentro."""
+        self._rest("POST", "dispositivos", params={"on_conflict": "token"}, prefer="resolution=merge-duplicates",
+                   json={"token": token, "usuario": usuario, "plataforma": plataforma, "visto_en": _ahora()})
+
+    def borrar_dispositivo(self, token, usuario=None):
+        """Quita un token (al cerrar sesión, o cuando Expo dice que ya no existe). Con `usuario`, solo si es suyo."""
+        params = {"token": f"eq.{token}"}
+        if usuario:
+            params["usuario"] = f"eq.{usuario}"
+        self._rest("DELETE", "dispositivos", params=params)
+
+    def dispositivos(self, usuarios=None):
+        """[{token, usuario, plataforma, creado_en, visto_en}] de esos usuarios (None = todos). Sin la tabla, []."""
+        params = {"select": "*", "order": "token.asc"}
+        if usuarios is not None:
+            if not usuarios:
+                return []
+            params["usuario"] = f"in.{_filtro_in(sorted(usuarios))}"
+        try:
+            return self._paginado("dispositivos", params, 100_000)
+        except ErrorSupabase as e:
+            if _falta_tabla(e):
+                return []
+            raise
+
+    def avisos_enviados(self, tipo):
+        """{(usuario, clave)} de los avisos `tipo` ya mandados."""
+        filas = self._paginado("avisos_enviados", {"select": "usuario,clave", "tipo": f"eq.{tipo}",
+                                                   "order": "usuario.asc,clave.asc"}, 1_000_000)
+        return {(f["usuario"], f["clave"]) for f in filas}
+
+    def marcar_avisos(self, tipo, pares):
+        """Apunta los avisos `tipo` mandados: pares = {(usuario, clave)}."""
+        if pares:
+            self._rest("POST", "avisos_enviados", params={"on_conflict": "usuario,tipo,clave"},
+                       prefer="resolution=ignore-duplicates",
+                       json=[{"usuario": u, "tipo": tipo, "clave": c} for u, c in sorted(pares)])
+
+    def tiene_restaurantes(self, usuario):
+        """¿Hay al menos un restaurante en la lista del usuario?"""
+        lista = self.lista_de(usuario)
+        if not lista:
+            return False
+        return bool(self._rest("GET", "lista_restaurantes", params={"lista_id": f"eq.{lista['id']}",
+                                                                   "select": "restaurante_id", "limit": 1}))
 
     # ---------------- bloquear y denunciar (supabase/017_denuncias_bloqueos.sql) ----------------
 

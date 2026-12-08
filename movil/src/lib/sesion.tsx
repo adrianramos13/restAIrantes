@@ -2,6 +2,7 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 
 import { alCaducarSesion, api, cargarSesion, guardarSesion, Sesion } from './api';
+import { olvidarMovil } from './avisos';
 
 interface ContextoSesion {
   sesion: Sesion | null;
@@ -31,6 +32,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   }
 
   async function salir() {
+    await olvidarMovil();   // antes de borrar la sesión: la API necesita saber de quién es este móvil
     await guardarSesion(null);
     setSesion(null);
   }

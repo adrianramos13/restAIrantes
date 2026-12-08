@@ -1,0 +1,59 @@
+{
+ "below_voice_db": 12,
+ "sounds": [
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\golpe.wav",
+   "at": 0.05,
+   "start": 0.0,
+   "what": "golpe en para"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
+   "at": 3.365,
+   "start": 0.0,
+   "what": "whoosh en soy"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\olfateo.wav",
+   "at": 5.362,
+   "start": 0.0,
+   "what": "olfateo en huelo"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\swipe.wav",
+   "at": 6.316,
+   "start": 0.0,
+   "what": "swipe en lista"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\ding.wav",
+   "at": 8.011,
+   "start": 0.0,
+   "what": "ding en donde"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\pop.wav",
+   "at": 9.773,
+   "start": 0.0,
+   "what": "pop en cerca"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\pop.wav",
+   "at": 10.528,
+   "start": 0.0,
+   "what": "pop en precio"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\pop.wav",
+   "at": 11.518,
+   "start": 0.0,
+   "what": "pop en pedir"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
+   "at": 12.637,
+   "start": 0.0,
+   "what": "whoosh en usmea"
+  }
+ ]
+}

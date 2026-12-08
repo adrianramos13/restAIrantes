@@ -8,6 +8,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { useAvisos } from '@/lib/avisos';
 import { ProveedorSesion, useSesion } from '@/lib/sesion';
 import { useColores } from '@/lib/tema';
 
@@ -23,6 +24,7 @@ function Navegacion() {
     Fraunces_600SemiBold, Fraunces_700Bold,
   });
   const listo = !cargando && (letras || !!errorLetras);   // sin red para las letras: sigue con las del sistema
+  useAvisos(!!sesion && listo);   // notificaciones push: registra el móvil y abre la pantalla del aviso tocado
 
   useEffect(() => {
     if (listo) SplashScreen.hideAsync();

@@ -34,6 +34,7 @@ class BDFalsa:
         self.visitas, self.eatlist, self.quitados = {}, [], []
         self.amistades = {OTRA: ("pendiente", False)}   # otro -> (estado, enviada por mí)
         self.invitaciones, self.invitados, self.perfil, self.borrado = [], [], {}, None
+        self.moviles = {}   # token push -> usuario
 
     def url_foto(self, archivo):
         return f"https://fotos.ejemplo/{archivo}"
@@ -58,6 +59,16 @@ class BDFalsa:
     def solicitar_amistad(self, de, a):
         self.amistades[a] = ("pendiente", True)
         return "pendiente"
+
+    def guardar_dispositivo(self, usuario, token, plataforma):
+        self.moviles[token] = usuario
+
+    def borrar_dispositivo(self, token, usuario=None):
+        if usuario is None or self.moviles.get(token) == usuario:
+            self.moviles.pop(token, None)
+
+    def dispositivos(self, usuarios=None):
+        return [{"token": t, "usuario": u} for t, u in self.moviles.items() if usuarios is None or u in usuarios]
 
     def responder_solicitud(self, usuario, de, aceptar):
         self.amistades[de] = ("aceptada", False)
@@ -351,6 +362,27 @@ def test_solicitud_aceptar_y_perfil_de_amigo(cliente):
     perfil = _sin_correos(cliente.get("/personas/otra"))
     assert perfil["estado"] == "amigo" and "afinidad" in perfil and perfil["en_comun_total"] == 2
     assert cliente.get("/personas/nadie").status_code == 404
+
+
+TOKEN_PUSH = "ExponentPushToken[abcdefghij1234567890]"
+
+
+def test_movil_se_registra_y_se_quita_al_salir(cliente):
+    bd = principal.app.dependency_overrides[principal.obtener_bd]()
+    assert cliente.post("/dispositivos", json={"token": TOKEN_PUSH, "plataforma": "ios"}).json() == {"ok": True}
+    assert bd.moviles == {TOKEN_PUSH: YO}
+    assert cliente.post("/dispositivos", json={"token": "cualquier cosa"}).status_code == 422
+    cliente.post("/dispositivos/quitar", json={"token": TOKEN_PUSH})
+    assert bd.moviles == {}
+
+
+def test_solicitud_de_amistad_avisa_al_otro_sin_correos(cliente, monkeypatch):
+    mandados = []
+    monkeypatch.setattr(social.avisos, "enviar", lambda bd, avisos: mandados.append(avisos) or set(avisos))
+    cliente.post("/personas/tercera/amistad")
+    assert list(mandados[0]) == [TERCERA]   # el correo solo como clave interna, para buscar sus móviles
+    titulo, cuerpo, ruta = mandados[0][TERCERA]
+    assert "@yo" in cuerpo and "@" not in cuerpo.replace("@yo", "") and ruta == "/amigos"
 
 
 def test_denunciar_una_resena_y_bloquear_la_quita(cliente):

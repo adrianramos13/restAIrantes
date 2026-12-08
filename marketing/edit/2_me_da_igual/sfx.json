@@ -1,0 +1,65 @@
+{
+ "below_voice_db": 12,
+ "sounds": [
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 0.05,
+   "start": 0.0,
+   "what": "notificacion en grupo"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 2.374,
+   "start": 0.0,
+   "what": "notificacion en m1"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 3.585,
+   "start": 0.0,
+   "what": "notificacion en m2"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 4.872,
+   "start": 0.0,
+   "what": "notificacion en m3"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
+   "at": 6.622,
+   "start": 0.0,
+   "what": "whoosh en m43"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\rayado.wav",
+   "at": 8.504,
+   "start": 0.0,
+   "what": "rayado en grito"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\golpe.wav",
+   "at": 9.78,
+   "start": 0.0,
+   "what": "golpe en broma"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\ding.wav",
+   "at": 10.854,
+   "start": 0.0,
+   "what": "ding en taberna"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 13.457,
+   "start": 0.0,
+   "what": "notificacion en croquetas"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\golpe.wav",
+   "at": 15.365,
+   "start": 0.0,
+   "what": "golpe en resuelto"
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+input: -18.6 LUFS, peak -4.0 dBFS, noise floor -92.6 dBFS → noise reduction no
+sound: whoosh.wav at 0.05 s (whoosh en hook), gain -15.1 dB
+sound: golpe.wav at 3.68 s (golpe en uno), gain -15.1 dB
+sound: pop.wav at 4.40 s (pop en mismo), gain -15.1 dB
+sound: whoosh.wav at 5.83 s (whoosh en trae), gain -15.1 dB
+sound: ding.wav at 7.86 s (ding en ramen), gain -15.1 dB
+sound: pop.wav at 9.23 s (pop en min), gain -15.1 dB
+sound: pop.wav at 10.31 s (pop en gyozas), gain -15.1 dB
+sound: swipe.wav at 11.87 s (swipe en deja), gain -15.1 dB
+sound: golpe.wav at 13.57 s (golpe en ir), gain -15.1 dB
+scene sounds: 9, 12 dB under the reference peak (-4.1 dBFS)
+output: -14.3 LUFS, true peak -1.5 dBFS, video 16.33 s, audio 16.32 s (input 16.33 s) → OK
+file: ../reels-out/1_la_lista_eterna_voz.mp4
