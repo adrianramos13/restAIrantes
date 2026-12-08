@@ -1,13 +1,22 @@
-input: -18.4 LUFS, peak -3.9 dBFS, noise floor -94.4 dBFS → noise reduction no
-sound: golpe.wav at 0.05 s (golpe en para), gain -15.0 dB
-sound: whoosh.wav at 3.37 s (whoosh en soy), gain -15.0 dB
-sound: olfateo.wav at 5.36 s (olfateo en huelo), gain -15.0 dB
-sound: swipe.wav at 6.32 s (swipe en lista), gain -15.0 dB
-sound: ding.wav at 8.01 s (ding en donde), gain -15.0 dB
-sound: pop.wav at 9.77 s (pop en cerca), gain -15.0 dB
-sound: pop.wav at 10.53 s (pop en precio), gain -15.0 dB
-sound: pop.wav at 11.52 s (pop en pedir), gain -15.0 dB
-sound: whoosh.wav at 12.64 s (whoosh en usmea), gain -15.0 dB
-scene sounds: 9, 12 dB under the reference peak (-4.0 dBFS)
-output: -14.0 LUFS, true peak -1.5 dBFS, video 16.90 s, audio 16.90 s (input 16.90 s) → OK
+input: -20.1 LUFS, peak -4.0 dBFS, noise floor -93.0 dBFS → noise reduction no
+sound: golpe.wav at 0.05 s (golpe en para), gain -15.1 dB
+sound: whoosh.wav at 3.37 s (whoosh en soy), gain -15.1 dB
+sound: olfateo.wav at 5.36 s (olfateo en huelo), gain -15.1 dB
+sound: swipe.wav at 6.32 s (swipe en lista), gain -15.1 dB
+sound: ding.wav at 8.01 s (ding en donde), gain -15.1 dB
+sound: pop.wav at 9.77 s (pop en cerca), gain -15.1 dB
+sound: pop.wav at 10.53 s (pop en precio), gain -15.1 dB
+sound: pop.wav at 11.52 s (pop en pedir), gain -15.1 dB
+sound: whoosh.wav at 12.74 s (whoosh en amigos), gain -15.1 dB
+sound: notificacion.wav at 14.59 s (notificacion en vieron), gain -15.1 dB
+sound: notificacion.wav at 15.39 s (notificacion en vieron), gain -15.1 dB
+sound: whoosh.wav at 16.38 s (whoosh en quien), gain -15.1 dB
+sound: ding.wav at 17.80 s (ding en compat), gain -15.1 dB
+sound: whoosh.wav at 26.01 s (whoosh en usmea), gain -15.1 dB
+sound: whoosh.wav at 19.43 s (whoosh en aburres), gain -15.1 dB
+sound: swipe.wav at 22.09 s (swipe en nuevos), gain -15.1 dB
+sound: golpe.wav at 23.85 s (golpe en gratis), gain -15.1 dB
+sound: pop.wav at 24.67 s (pop en anuncios), gain -15.1 dB
+scene sounds: 18, 12 dB under the reference peak (-4.1 dBFS)
+output: -14.0 LUFS, true peak -1.4 dBFS, video 30.27 s, audio 30.25 s (input 30.27 s) → OK
 file: ../reels-out/3_soy_pimenton_voz.mp4

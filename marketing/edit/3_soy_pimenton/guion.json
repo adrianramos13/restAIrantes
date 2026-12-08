@@ -1,18 +1,226 @@
-{"duracion_min": 0, "cola": 1.8,
+{
+ "duracion_min": 0,
+ "cola": 1.8,
  "frases": [
-  {"t": 0.05, "trozos": [{"texto": "¡*Para*!", "estilo": "grito", "marca": "para"},
-                         {"texto": "Antes de decir «me da igual»…", "estilo": "rapido", "marca": "antes"},
-                         {"texto": "*escúchame*.", "estilo": "lento", "marca": "escucha"}]},
-  {"trozos": [{"texto": "Soy *Pimentón*.", "estilo": "pregunta", "marca": "soy"},
-              {"texto": "Y huelo *restaurantes*.", "estilo": "normal", "marca": "huelo"}]},
-  {"trozos": [{"texto": "Tú me das tu lista de *Google Maps*…", "estilo": "rapido", "marca": "lista"},
-              {"texto": "y yo te digo *dónde comer hoy*.", "estilo": "grito", "marca": "donde"}]},
-  {"trozos": [{"texto": "*Cerca*.", "estilo": "normal", "marca": "cerca"},
-              {"texto": "A *tu precio*.", "estilo": "normal", "marca": "precio"},
-              {"texto": "Y hasta *qué pedir*.", "estilo": "pregunta", "marca": "pedir"}]},
-  {"trozos": [{"texto": "*Usmea*.", "estilo": "grito", "marca": "usmea"},
-              {"texto": "Muy pronto en la App Store.", "estilo": "normal", "marca": "pronto"}]}],
- "sfx": [{"marca": "para", "sonido": "golpe"}, {"marca": "soy", "sonido": "whoosh", "desfase": -0.2},
-         {"marca": "huelo", "sonido": "olfateo", "desfase": 0.7}, {"marca": "lista", "sonido": "swipe", "desfase": -0.1},
-         {"marca": "donde", "sonido": "ding"}, {"marca": "cerca", "sonido": "pop"}, {"marca": "precio", "sonido": "pop"},
-         {"marca": "pedir", "sonido": "pop"}, {"marca": "usmea", "sonido": "whoosh", "desfase": -0.25}]}
+  {
+   "t": 0.05,
+   "trozos": [
+    {
+     "texto": "¡*Para*!",
+     "estilo": "grito",
+     "marca": "para"
+    },
+    {
+     "texto": "Antes de decir «me da igual»…",
+     "estilo": "rapido",
+     "marca": "antes"
+    },
+    {
+     "texto": "*escúchame*.",
+     "estilo": "lento",
+     "marca": "escucha"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "Soy *Pimentón*.",
+     "estilo": "pregunta",
+     "marca": "soy"
+    },
+    {
+     "texto": "Y huelo *restaurantes*.",
+     "estilo": "normal",
+     "marca": "huelo"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "Tú me das tu lista de *Google Maps*…",
+     "estilo": "rapido",
+     "marca": "lista"
+    },
+    {
+     "texto": "y yo te digo *dónde comer hoy*.",
+     "estilo": "grito",
+     "marca": "donde"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "*Cerca*.",
+     "estilo": "normal",
+     "marca": "cerca"
+    },
+    {
+     "texto": "A *tu precio*.",
+     "estilo": "normal",
+     "marca": "precio"
+    },
+    {
+     "texto": "Y hasta *qué pedir*.",
+     "estilo": "pregunta",
+     "marca": "pedir"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "Y si tus amigos también están…",
+     "estilo": "normal",
+     "marca": "amigos"
+    },
+    {
+     "texto": "veo dónde han ido y qué les pareció.",
+     "estilo": "rapido",
+     "marca": "vieron"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "¿Con quién comes *mejor*?",
+     "estilo": "pregunta",
+     "marca": "quien"
+    },
+    {
+     "texto": "Eso también lo *huelo*.",
+     "estilo": "grave",
+     "marca": "compat"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "Y si te aburres de tu lista…",
+     "estilo": "lento",
+     "marca": "aburres"
+    },
+    {
+     "texto": "te enseño sitios *nuevos* que te van a encantar.",
+     "estilo": "rapido",
+     "marca": "nuevos"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "*Gratis*.",
+     "estilo": "grito",
+     "marca": "gratis"
+    },
+    {
+     "texto": "Y sin anuncios.",
+     "estilo": "grave",
+     "marca": "anuncios"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "*Usmea*.",
+     "estilo": "grito",
+     "marca": "usmea"
+    },
+    {
+     "texto": "Muy pronto en la App Store.",
+     "estilo": "normal",
+     "marca": "pronto"
+    }
+   ]
+  }
+ ],
+ "sfx": [
+  {
+   "marca": "para",
+   "sonido": "golpe"
+  },
+  {
+   "marca": "soy",
+   "sonido": "whoosh",
+   "desfase": -0.2
+  },
+  {
+   "marca": "huelo",
+   "sonido": "olfateo",
+   "desfase": 0.7
+  },
+  {
+   "marca": "lista",
+   "sonido": "swipe",
+   "desfase": -0.1
+  },
+  {
+   "marca": "donde",
+   "sonido": "ding"
+  },
+  {
+   "marca": "cerca",
+   "sonido": "pop"
+  },
+  {
+   "marca": "precio",
+   "sonido": "pop"
+  },
+  {
+   "marca": "pedir",
+   "sonido": "pop"
+  },
+  {
+   "marca": "amigos",
+   "sonido": "whoosh",
+   "desfase": -0.15
+  },
+  {
+   "marca": "vieron",
+   "sonido": "notificacion"
+  },
+  {
+   "marca": "vieron",
+   "sonido": "notificacion",
+   "desfase": 0.8
+  },
+  {
+   "marca": "quien",
+   "sonido": "whoosh",
+   "desfase": -0.15
+  },
+  {
+   "marca": "compat",
+   "sonido": "ding"
+  },
+  {
+   "marca": "usmea",
+   "sonido": "whoosh",
+   "desfase": -0.25
+  },
+  {
+   "marca": "aburres",
+   "sonido": "whoosh",
+   "desfase": -0.15
+  },
+  {
+   "marca": "nuevos",
+   "sonido": "swipe",
+   "desfase": 0.6
+  },
+  {
+   "marca": "gratis",
+   "sonido": "golpe"
+  },
+  {
+   "marca": "anuncios",
+   "sonido": "pop"
+  }
+ ]
+}

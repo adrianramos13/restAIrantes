@@ -1,18 +1,214 @@
-{"duracion_min": 0, "cola": 1.8,
+{
+ "duracion_min": 0,
+ "cola": 1.8,
  "frases": [
-  {"t": 0.05, "trozos": [{"texto": "*Tinder*…", "estilo": "lento", "marca": "tinder"},
-                         {"texto": "pero de *restaurantes*.", "estilo": "rapido", "marca": "rest"}]},
-  {"trozos": [{"texto": "¿Pizza otra vez?", "estilo": "pregunta", "marca": "c1"},
-              {"texto": "*Fuera*.", "estilo": "grave", "marca": "c1x"}]},
-  {"trozos": [{"texto": "¿Arroz un martes?", "estilo": "pregunta", "marca": "c2"},
-              {"texto": "*Paso*.", "estilo": "grave", "marca": "c2x"}]},
-  {"trozos": [{"texto": "Ramen…", "estilo": "lento", "marca": "c3"},
-              {"texto": "¡ay, *sí*!", "estilo": "grito", "marca": "c3x"}]},
-  {"trozos": [{"texto": "¿Tacos?", "estilo": "pregunta", "marca": "c4"},
-              {"texto": "¡*Obvio*!", "estilo": "grito", "marca": "c4x"}]},
-  {"trozos": [{"texto": "Y lo que te gusta, directo a *tu lista*.", "estilo": "normal", "marca": "lista"}]},
-  {"trozos": [{"texto": "*Food match*.", "estilo": "grito", "marca": "fm"},
-              {"texto": "Solo en Usmea.", "estilo": "normal", "marca": "solo"}]}],
- "sfx": [{"marca": "tinder", "sonido": "pop"}, {"marca": "c1x", "sonido": "swipe"}, {"marca": "c2x", "sonido": "swipe"},
-         {"marca": "c3x", "sonido": "ding"}, {"marca": "c4x", "sonido": "ding"}, {"marca": "lista", "sonido": "pop", "desfase": 0.3},
-         {"marca": "fm", "sonido": "whoosh", "desfase": -0.25}]}
+  {
+   "t": 0.05,
+   "trozos": [
+    {
+     "texto": "*Tinder*…",
+     "estilo": "lento",
+     "marca": "tinder"
+    },
+    {
+     "texto": "pero de *restaurantes*.",
+     "estilo": "rapido",
+     "marca": "rest"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "¿Pizza otra vez?",
+     "estilo": "pregunta",
+     "marca": "c1"
+    },
+    {
+     "texto": "*Fuera*.",
+     "estilo": "grave",
+     "marca": "c1x"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "¿Arroz un martes?",
+     "estilo": "pregunta",
+     "marca": "c2"
+    },
+    {
+     "texto": "*Paso*.",
+     "estilo": "grave",
+     "marca": "c2x"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "Ramen…",
+     "estilo": "lento",
+     "marca": "c3"
+    },
+    {
+     "texto": "¡ay, *sí*!",
+     "estilo": "grito",
+     "marca": "c3x"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "¿Tacos?",
+     "estilo": "pregunta",
+     "marca": "c4"
+    },
+    {
+     "texto": "¡*Obvio*!",
+     "estilo": "grito",
+     "marca": "c4x"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "¿Brunch con una hora de cola?",
+     "estilo": "pregunta",
+     "marca": "c5"
+    },
+    {
+     "texto": "Ni *loco*.",
+     "estilo": "grave",
+     "marca": "c5x"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "¿Croquetas caseras?",
+     "estilo": "pregunta",
+     "marca": "c6"
+    },
+    {
+     "texto": "Esto no se *pregunta*.",
+     "estilo": "grito",
+     "marca": "c6x"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "¿Sushi de gasolinera?",
+     "estilo": "pregunta",
+     "marca": "c7"
+    },
+    {
+     "texto": "Ni en *pintura*.",
+     "estilo": "grave",
+     "marca": "c7x"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "Cuanto más deslizas, mejor te *conozco*…",
+     "estilo": "normal",
+     "marca": "conozco"
+    },
+    {
+     "texto": "y cada carta va más a *tu gusto*.",
+     "estilo": "rapido",
+     "marca": "gusto"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "Y lo que te gusta, directo a *tu lista*.",
+     "estilo": "normal",
+     "marca": "lista"
+    }
+   ]
+  },
+  {
+   "trozos": [
+    {
+     "texto": "*Food match*.",
+     "estilo": "grito",
+     "marca": "fm"
+    },
+    {
+     "texto": "Solo en Usmea.",
+     "estilo": "normal",
+     "marca": "solo"
+    }
+   ]
+  }
+ ],
+ "sfx": [
+  {
+   "marca": "tinder",
+   "sonido": "pop"
+  },
+  {
+   "marca": "c1x",
+   "sonido": "swipe",
+   "desfase": 0.45
+  },
+  {
+   "marca": "c2x",
+   "sonido": "swipe",
+   "desfase": 0.45
+  },
+  {
+   "marca": "c3x",
+   "sonido": "ding"
+  },
+  {
+   "marca": "c4x",
+   "sonido": "ding"
+  },
+  {
+   "marca": "c5x",
+   "sonido": "swipe",
+   "desfase": 0.45
+  },
+  {
+   "marca": "c6x",
+   "sonido": "ding"
+  },
+  {
+   "marca": "conozco",
+   "sonido": "whoosh",
+   "desfase": -0.1
+  },
+  {
+   "marca": "lista",
+   "sonido": "pop",
+   "desfase": 0.3
+  },
+  {
+   "marca": "fm",
+   "sonido": "whoosh",
+   "desfase": -0.25
+  },
+  {
+   "marca": "c7x",
+   "sonido": "swipe",
+   "desfase": 0.45
+  },
+  {
+   "marca": "gusto",
+   "sonido": "ding",
+   "desfase": 0.8
+  }
+ ]
+}

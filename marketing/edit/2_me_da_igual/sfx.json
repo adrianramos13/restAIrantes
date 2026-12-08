@@ -44,20 +44,44 @@
    "what": "golpe en broma"
   },
   {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
+   "at": 10.704,
+   "start": 0.0,
+   "what": "whoosh en encargo"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\pop.wav",
+   "at": 14.906,
+   "start": 0.0,
+   "what": "pop en pie"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\pop.wav",
+   "at": 18.031,
+   "start": 0.0,
+   "what": "pop en euros"
+  },
+  {
    "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\ding.wav",
-   "at": 10.854,
+   "at": 19.598,
    "start": 0.0,
    "what": "ding en taberna"
   },
   {
-   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
-   "at": 13.457,
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\pop.wav",
+   "at": 23.893,
    "start": 0.0,
-   "what": "notificacion en croquetas"
+   "what": "pop en pedir"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 25.293,
+   "start": 0.0,
+   "what": "notificacion en pedir"
   },
   {
    "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\golpe.wav",
-   "at": 15.365,
+   "at": 25.799,
    "start": 0.0,
    "what": "golpe en resuelto"
   }

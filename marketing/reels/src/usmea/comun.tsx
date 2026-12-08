@@ -29,7 +29,7 @@ export const usePop = (desde: number, rigidez = 180, amort = 12) => {
 
 // ------------------------------------------------------------------ Pimentón
 const BASE = { w: 921, h: 1443, bisagra: [395, 548], punta: [762, 534] };
-const GRADOS_MAX = 13;
+const GRADOS_MAX = 5.5;   // con más, el hueco ocupa todo el hocico y la boca parece enorme
 export const BUSTO: [number, number, number, number] = [110, 0, 921, 720];
 
 /** Pimentón con la mandíbula girando según la voz. `alto` = px del dibujo entero; `recorte` = [x0, y0, x1, y1] del
@@ -38,7 +38,8 @@ export const Pimenton: React.FC<{ datos: Datos; alto: number; x: number; y: numb
   recorte?: [number, number, number, number]; giro?: number; escala?: number; opacidad?: number; habla?: boolean }> =
   ({ datos, alto, x, y, espejo = false, recorte = [0, 0, BASE.w, BASE.h], giro = 0, escala = 1, opacidad = 1, habla = true }) => {
     const f = useCurrentFrame();
-    const abre = habla ? datos.boca[Math.min(f, datos.boca.length - 1)] ?? 0 : 0;
+    // curva 1,6: las sílabas suaves apenas abren, solo las fuertes llegan al máximo
+    const abre = habla ? (datos.boca[Math.min(f, datos.boca.length - 1)] ?? 0) ** 1.6 : 0;
     const k = alto / BASE.h;
     const [x0, y0, x1, y1] = recorte;
     const a = (abre * GRADOS_MAX * Math.PI) / 180;
@@ -58,7 +59,7 @@ export const Pimenton: React.FC<{ datos: Datos; alto: number; x: number; y: numb
           {abre > 0.02 && (
             <svg width={BASE.w} height={BASE.h} style={{ position: "absolute", left: 0, top: 0 }}>
               <polygon points={`${bx},${by} ${px},${py} ${p2[0]},${p2[1]}`} fill="#460608" />
-              <ellipse cx={lx} cy={ly} rx={50} ry={6 + 12 * abre} fill="#E2585E" transform={`rotate(${2 + abre * 5} ${lx} ${ly})`} />
+              <ellipse cx={lx} cy={ly} rx={30} ry={2 + 5 * abre} fill="#E2585E" transform={`rotate(${1 + abre * 2} ${lx} ${ly})`} />
               <line x1={bx} y1={by} x2={px} y2={py} stroke="#140E0A" strokeWidth={6} strokeLinecap="round" />
             </svg>
           )}

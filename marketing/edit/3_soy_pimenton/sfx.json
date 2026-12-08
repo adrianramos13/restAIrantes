@@ -51,9 +51,63 @@
   },
   {
    "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
-   "at": 12.637,
+   "at": 12.737,
+   "start": 0.0,
+   "what": "whoosh en amigos"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 14.592,
+   "start": 0.0,
+   "what": "notificacion en vieron"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\notificacion.wav",
+   "at": 15.392,
+   "start": 0.0,
+   "what": "notificacion en vieron"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
+   "at": 16.383,
+   "start": 0.0,
+   "what": "whoosh en quien"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\ding.wav",
+   "at": 17.805,
+   "start": 0.0,
+   "what": "ding en compat"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
+   "at": 26.011,
    "start": 0.0,
    "what": "whoosh en usmea"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\whoosh.wav",
+   "at": 19.428,
+   "start": 0.0,
+   "what": "whoosh en aburres"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\swipe.wav",
+   "at": 22.092,
+   "start": 0.0,
+   "what": "swipe en nuevos"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\golpe.wav",
+   "at": 23.847,
+   "start": 0.0,
+   "what": "golpe en gratis"
+  },
+  {
+   "file": "C:\\Users\\adria\\Desktop\\GitLab\\restAIrantes\\marketing\\reels\\public\\usmea\\sfx\\pop.wav",
+   "at": 24.671,
+   "start": 0.0,
+   "what": "pop en anuncios"
   }
  ]
 }
