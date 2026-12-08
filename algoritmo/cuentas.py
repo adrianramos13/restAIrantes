@@ -91,10 +91,13 @@ class Cuentas:
         except ErrorCuenta:
             return False
 
-    def registrar(self, correo, contrasena, nombre):
-        """Crea la cuenta; Supabase manda el correo de confirmación. No inicia sesión."""
+    def registrar(self, correo, contrasena, nombre, redireccion=None):
+        """Crea la cuenta; Supabase manda el correo de confirmación. No inicia sesión.
+        `redireccion`: a dónde lleva el enlace del correo (tiene que estar en Redirect URLs de Supabase; si no, va
+        a la Site URL)."""
         correo = validar_registro(correo, contrasena, nombre)
         respuesta = self._pedir("POST", "/signup", envia_correo=True,
+                                params={"redirect_to": redireccion} if redireccion else None,
                                 json={"email": correo, "password": contrasena, "data": {"nombre": nombre.strip()}})
         if respuesta.get("access_token"):   # se ha confirmado sola: la confirmación está desactivada
             raise ErrorCuenta("La cuenta se ha creado sin confirmar el correo. El administrador tiene que "

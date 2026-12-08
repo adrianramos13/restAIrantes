@@ -75,8 +75,8 @@ def config_correo(entorno=os.environ):
 def enviar_correo(texto, para, usuario, clave, smtp=smtplib.SMTP_SSL):
     """Manda la alerta solo a `para` (ni copia ni copia oculta)."""
     mensaje = EmailMessage()
-    mensaje["Subject"] = "⚠️ ¿Dónde comemos?: " + texto.splitlines()[0].removeprefix("⚠️ ")
-    mensaje["From"] = usuario
+    mensaje["Subject"] = "⚠️ Usmea: " + texto.splitlines()[0].removeprefix("⚠️ ")
+    mensaje["From"] = f"Usmea <{usuario}>"
     mensaje["To"] = para
     mensaje.set_content(texto)
     with smtp(*SMTP_GMAIL, timeout=30) as servidor:

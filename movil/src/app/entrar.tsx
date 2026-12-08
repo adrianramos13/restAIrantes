@@ -79,6 +79,8 @@ function RecuperarContrasena() {
 }
 
 function FormularioRegistro() {
+  const { entrar } = useSesion();
+  const entrada = useAccion();
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [contrasena, setContrasena] = useState('');
@@ -99,11 +101,19 @@ function FormularioRegistro() {
         }
         hacer(async () => {
           await api('POST', '/auth/registrar', { correo, contrasena, nombre });
-          setListo(`¡Listo! Te hemos enviado un correo a ${correo.trim().toLowerCase()}. Ábrelo para confirmar tu cuenta y después entra con tu contraseña.`);
+          setListo(`¡Listo! Te hemos enviado un correo a ${correo.trim().toLowerCase()} (mira también en spam). Pulsa el enlace «Confirmar» y vuelve aquí.`);
         });
       }} />
       {error}
-      {listo ? <Info tipo="exito">{listo}</Info> : null}
+      {listo ? (
+        <>
+          <Info tipo="exito">{listo}</Info>
+          {/* sin volver a escribir correo y contraseña: siguen en el formulario */}
+          <Boton tipo="primario" texto="Ya lo he confirmado: entrar" cargando={entrada.ocupado}
+            alPulsar={() => entrada.hacer(() => entrar(correo, contrasena))} />
+          {entrada.error}
+        </>
+      ) : null}
     </>
   );
 }

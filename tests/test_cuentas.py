@@ -47,6 +47,12 @@ def test_registrar_pide_confirmar_el_correo(auth):
     assert cabeceras == {"apikey": "sb_secret_abc"}
 
 
+def test_registrar_manda_a_donde_lleva_el_enlace(auth):
+    auth["respuestas"]["/signup"] = ({"id": "u1", "email": "ana@ejemplo.com"}, 200)
+    auth["cuentas"].registrar("ana@ejemplo.com", "secreta123", "Ana", redireccion="https://x.io/confirmado")
+    assert auth["pedidas"][-1][3] == {"redirect_to": "https://x.io/confirmado"}
+
+
 def test_registrar_rechaza_si_supabase_no_obliga_a_confirmar(auth):
     auth["respuestas"]["/signup"] = (SESION, 200)   # devuelve sesión: se ha confirmado sola
     with pytest.raises(ErrorCuenta, match="Confirm email"):

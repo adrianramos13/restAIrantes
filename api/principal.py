@@ -95,12 +95,16 @@ def renovar(e: Renovar, cuentas=Depends(obtener_cuentas)):
     return cuentas.renovar(e.renovacion)
 
 
+# El enlace del correo de confirmación lleva aquí (docs/confirmado.md) y no a la web de Streamlit
+CUENTA_CONFIRMADA = "https://adrianramos13.github.io/restAIrantes/confirmado"
+
+
 @app.post("/auth/registrar", dependencies=[LIMITE_CUENTAS])
 def registrar(e: Registro, cuentas=Depends(obtener_cuentas)):
     # Solo es seguro si Supabase obliga a confirmar el correo (si no, cualquiera entraría con el correo de otro)
     if not cuentas.confirmacion_obligatoria():
         raise HTTPException(503, "Ahora mismo no se pueden crear cuentas con contraseña.")
-    cuentas.registrar(e.correo, e.contrasena, e.nombre)
+    cuentas.registrar(e.correo, e.contrasena, e.nombre, redireccion=CUENTA_CONFIRMADA)
     return {"ok": True, "mensaje": "Te hemos enviado un correo: ábrelo para confirmar tu cuenta y luego entra."}
 
 

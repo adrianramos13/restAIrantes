@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#D0141A"/>
+  <g fill="#FBF7F2" stroke="#FBF7F2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- mango -->
+    <path d="M512 560 L 512 900" stroke-width="46" fill="none"/>
+    <!-- puntas: salen del cazo, como en la cuchara de la mascota -->
+    <path d="M512 300 L 512 190" stroke-width="30" fill="none"/>
+    <path d="M425 350 L 392 245" stroke-width="28" fill="none"/>
+    <path d="M599 350 L 632 245" stroke-width="28" fill="none"/>
+    <polygon points="512,110 470,200 554,200" stroke-width="10"/>
+    <polygon points="368,170 352,262 420,240" stroke-width="10"/>
+    <polygon points="656,170 672,262 604,240" stroke-width="10"/>
+    <!-- cazo -->
+    <ellipse cx="512" cy="440" rx="120" ry="150" stroke-width="0"/>
+  </g>
+  <!-- brillo en forma de media luna, como el de la mascota -->
+  <path d="M478 345 A 92 120 0 0 0 478 535 A 64 100 0 0 1 478 345 Z" fill="#D0141A" opacity="0.22"/>
+</svg>

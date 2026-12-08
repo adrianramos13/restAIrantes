@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#FBF7F2"/>
+  <g stroke="#1F1A14" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <!-- cuernos, a los lados del gorro -->
+    <path d="M285 520 C 220 450, 225 360, 270 320 C 280 390, 310 430, 350 455 Z" fill="#D0141A"/>
+    <path d="M575 455 C 620 420, 650 370, 650 310 C 700 360, 690 450, 620 510 Z" fill="#D0141A"/>
+    <!-- nariz larga: husmea -->
+    <path d="M500 520 L 920 610 L 500 690 Z" fill="#D0141A"/>
+    <!-- cabeza -->
+    <circle cx="430" cy="610" r="185" fill="#D0141A"/>
+    <!-- gorro de cocinero -->
+    <path d="M345 450 L 352 320 C 270 312, 262 210, 340 192 C 350 120, 450 108, 482 160 C 530 112, 622 140, 612 210 C 672 232, 652 320, 582 322 L 572 450 Z" fill="#FFFFFF"/>
+    <path d="M350 428 Q 460 408, 572 428" fill="none"/>
+    <path d="M420 300 L 425 400 M 500 290 L 498 395" fill="none" stroke-width="10"/>
+    <!-- ojo -->
+    <circle cx="525" cy="555" r="78" fill="#FFFFFF"/>
+  </g>
+  <circle cx="562" cy="550" r="23" fill="#1F1A14"/>
+  <path d="M410 665 Q 455 705, 505 682" stroke="#FBF7F2" stroke-width="11" fill="none" stroke-linecap="round"/>
+</svg>
