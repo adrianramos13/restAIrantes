@@ -2,12 +2,18 @@
 
 Es una web de Streamlit aparte de la app (`streamlit run panel/panel.py`). Solo entran los correos de
 `[panel] administradores` en los secrets, con el login de Google ([auth]); lee Supabase con la clave de servicio,
-que no sale del servidor. Los números salen de panel/metricas.py."""
+que no sale del servidor. Los números salen de panel/metricas.py; el HTML (tarjetas de cristal, gráficas SVG,
+barra lateral), de panel/vistas.py con el estilo de panel/estilo.css. La sección va en la URL: ?s=analisis|uso|…"""
+from pathlib import Path
+
 import streamlit as st
 
 import metricas as m
+import vistas as v
 
-st.set_page_config(page_title="Panel · ¿Dónde comemos?", page_icon="📊", layout="wide")
+st.set_page_config(page_title="Panel · Usmea", page_icon="📊", layout="wide")
+st.html(f"<style>{(Path(__file__).parent / 'estilo.css').read_text(encoding='utf-8')}</style>")
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
 def _secretos():
@@ -50,10 +56,6 @@ def _top_guardados(conteo):
     return m.nombres_top(_base(), dict(conteo))
 
 
-def _num(n):
-    return "—" if n is None else f"{n:,}".replace(",", ".")
-
-
 def _horas(h):
     if h is None:
         return "—"
@@ -65,139 +67,169 @@ def _columna(r, tabla, columna):
     return [] if m._vacio(df) else df[columna]
 
 
-def pestana_analisis(r):
+def _semanas(serie):
+    return [f"{d.day} {MESES[d.month - 1]}" for d in serie.index]
+
+
+def _pct(parte, total):
+    return f"{parte / total:.0%}" if total else None
+
+
+# ------------------------------------------------------------------ secciones (devuelven HTML)
+def analisis(r):
     lugares = {e: r.get(f"lugares_{e}") or 0 for e in m.ESTADOS_LUGAR}
-    abiertos = sum(v for e, v in lugares.items() if e != "cerrado")
+    abiertos = sum(n for e, n in lugares.items() if e != "cerrado")
     res, tabla = m.resumen_solicitudes(r.get("solicitudes"))
+    dia = m.por_dia(_columna(r, "analizados_30d", "actualizado_en"))
+    pedidos = m.por_semana(_columna(r, "solicitudes", "creado_en"))
+    estados = [("Analizados", lugares["analizado"], v.GRANATE), ("Sin analizar", lugares["sin_analizar"], v.ROSA),
+               ("En cola", lugares["pendiente"] + lugares["procesando"], v.NARANJA),
+               ("Con error", lugares["error"], "#7C5CE0"), ("Cerrados", lugares["cerrado"], "#B9A59A")]
+    return "".join([
+        v.rejilla("r4",
+                  v.kpi("check", v.num(lugares["analizado"]), "Analizados", f"de {v.num(abiertos)} sitios abiertos",
+                        _pct(lugares["analizado"], abiertos), serie=dia.values, destacada=True),
+                  v.kpi("pin", v.num(lugares["sin_analizar"]), "Sin analizar", "Esperan a que alguien los pida o al lote"),
+                  v.kpi("cola", f"{v.num(lugares['pendiente'])} / {v.num(lugares['procesando'])}", "En cola / analizándose",
+                        "Si «analizándose» no baja, el procesador se cortó (se rescata al arrancar)"),
+                  v.kpi("cerrado", v.num(lugares["cerrado"]), "Cerrados", "Según Google Maps u Overture; no se enseñan")),
+        v.rejilla("r21",
+                  v.tarjeta("Sitios analizados por día", f"Últimos {m.DIAS_RECIENTES} días · {v.num(int(dia.sum()))} en total",
+                            v.columnas([f"{d.day}/{d.month}" for d in dia.index], [("analizados", list(dia.values), "rayas")],
+                                       cada=5)),
+                  v.tarjeta("Estado de los sitios", f"{v.num(sum(n for _, n, _ in estados))} en el mapa de Descubrir",
+                            v.donut(estados, _pct(lugares["analizado"], abiertos) or "0%", "abiertos analizados"))),
+        v.rejilla("r4",
+                  v.kpi("envio", v.num(res["sitios"]), "Sitios pedidos",
+                        f"{v.num(res['solicitudes'])} solicitudes de {v.num(res['personas'])} personas",
+                        *v.cambio(pedidos.values), serie=pedidos.values),
+                  v.kpi("reloj", v.num(res["esperando"]), "Esperando",
+                        f"El que más lleva: {_horas(res['espera_max_actual_h'])}"),
+                  v.kpi("rayo", _horas(res["espera_mediana_h"]), "Espera mediana", "Desde que se pide hasta que está analizado"),
+                  v.kpi("alerta", v.num(res["fallidos"]), "Fallidos", "El procesador no pudo con ellos",
+                        "revisar" if res["fallidos"] else None, "rojo")),
+        v.rejilla("r11",
+                  v.tarjeta("Sitios pedidos por semana", f"Últimas {m.SEMANAS} semanas",
+                            v.columnas(_semanas(pedidos), [("pedidos", list(pedidos.values), "oscura")], cada=2)),
+                  v.tarjeta("Solicitudes", "La más reciente primero",
+                            v.tabla(tabla.to_dict("records"), ["Sitio", "Estado", "Pedido", "Veces"], estado="Estado"))),
+    ])
 
-    st.subheader("Sitios de Descubrir")
-    c = st.columns(4)
-    c[0].metric("Analizados", _num(lugares["analizado"]))
-    c[1].metric("Sin analizar", _num(lugares["sin_analizar"]))
-    c[2].metric("En cola / analizándose", f"{_num(lugares['pendiente'])} / {_num(lugares['procesando'])}",
-                help="Si «analizándose» se queda fijo mucho rato, el procesador se cortó (se rescata al arrancar).")
-    c[3].metric("Cerrados", _num(lugares["cerrado"]), help="Según Google Maps u Overture; no se enseñan.")
-    if abiertos:
-        st.progress(lugares["analizado"] / abiertos,
-                    text=f"{lugares['analizado'] / abiertos:.1%} de los {_num(abiertos)} sitios abiertos analizados")
 
-    st.subheader("Solicitudes de los usuarios")
-    c = st.columns(4)
-    c[0].metric("Sitios pedidos", _num(res["sitios"]),
-                help=f"{_num(res['solicitudes'])} solicitudes de {_num(res['personas'])} personas")
-    c[1].metric("Esperando", _num(res["esperando"]), help=f"El que más lleva: {_horas(res['espera_max_actual_h'])}")
-    c[2].metric("Espera mediana", _horas(res["espera_mediana_h"]), help="Desde que se pide hasta que está analizado.")
-    c[3].metric("Fallidos", _num(res["fallidos"]))
-    if not tabla.empty:
-        st.dataframe(tabla, hide_index=True, width="stretch", height=min(400, 38 + 35 * len(tabla)))
-
-    st.subheader("Ritmo")
-    izq, der = st.columns(2)
-    with izq:
-        st.caption("Sitios analizados por día (últimos 30 días)")
-        st.bar_chart(m.por_dia(_columna(r, "analizados_30d", "actualizado_en")), y_label="sitios")
-    with der:
-        st.caption("Sitios pedidos por semana")
-        st.bar_chart(m.por_semana(_columna(r, "solicitudes", "creado_en")), y_label="solicitudes")
-
-
-def pestana_uso(r):
+def uso(r):
     u = m.usuarios(r)
     match = m.resumen_match(r.get("deslizados"))
     visitas, amistades = r.get("visitas"), r.get("amistades")
-    c = st.columns(4)
-    c[0].metric("Usuarios", _num(u["total"]), help=f"{_num(u['cuentas_email'])} con email y contraseña "
-                                                   f"({_num(u['sin_confirmar'])} sin confirmar); el resto, con Google")
-    c[1].metric("Activos 7 días", _num(u["activos_7d"]),
-                help="Han guardado algo, deslizado, pedido un análisis o entrado con contraseña. No se registra "
-                     "quién solo mira, así que es un mínimo.")
-    c[2].metric("Activos 30 días", _num(u["activos_30d"]))
-    c[3].metric("Con lista de Google Maps", _num(u["con_lista"]))
-
-    c = st.columns(4)
-    c[0].metric("Visitas («He ido»)", _num(0 if m._vacio(visitas) else len(visitas)))
-    c[1].metric("Con reseña", _num(0 if m._vacio(visitas) else
-                                   int((visitas["nota"].notna() | visitas["comentario"].notna()).sum())))
+    altas = m.por_semana(_columna(r, "auth", "creado"))
+    por_visitas = m.por_semana(_columna(r, "visitas", "creado_en"))
+    swipes = m.por_semana(_columna(r, "deslizados", "creado_en"))
+    n_visitas = 0 if m._vacio(visitas) else len(visitas)
+    con_resena = 0 if m._vacio(visitas) else int((visitas["nota"].notna() | visitas["comentario"].notna()).sum())
     aceptadas = 0 if m._vacio(amistades) else int((amistades["estado"] == "aceptada").sum())
-    c[2].metric("Amistades", _num(aceptadas),
-                help=f"Más {0 if m._vacio(amistades) else len(amistades) - aceptadas} pendientes")
+    pendientes = 0 if m._vacio(amistades) else len(amistades) - aceptadas
     me_gusta = "—" if match["me_gusta_pct"] is None else f"{match['me_gusta_pct']} %"
-    c[3].metric("Food match", _num(match["swipes"]), help=f"{_num(match['personas'])} personas · «me gusta» {me_gusta}")
-
-    izq, der = st.columns(2)
-    with izq:
-        st.caption("Altas por semana (solo cuentas con email; las de Google no guardan fecha de alta)")
-        st.bar_chart(m.por_semana(_columna(r, "auth", "creado")), y_label="altas")
-    with der:
-        st.caption("Visitas por semana")
-        st.bar_chart(m.por_semana(_columna(r, "visitas", "creado_en")), y_label="visitas")
-    st.caption("Food match: swipes por semana")
-    st.bar_chart(m.por_semana(_columna(r, "deslizados", "creado_en")), y_label="swipes")
-
-    st.subheader("Los más guardados en listas")
     top = _top_guardados(tuple(sorted(m.guardados(r.get("en_listas")).items())))
-    if top:
-        st.dataframe([{"Restaurante": n, "Listas": v} for n, v in top], hide_index=True, width="stretch")
+    return "".join([
+        v.rejilla("r4",
+                  v.kpi("usuarios", v.num(u["total"]), "Usuarios",
+                        f"{v.num(u['cuentas_email'])} con email ({v.num(u['sin_confirmar'])} sin confirmar); el resto, Google",
+                        *v.cambio(altas.values), serie=altas.values, destacada=True),
+                  v.kpi("rayo", v.num(u["activos_7d"]), "Activos 7 días",
+                        "Guardan, deslizan o piden algo; quien solo mira no se registra", _pct(u["activos_7d"], u["total"])),
+                  v.kpi("reloj", v.num(u["activos_30d"]), "Activos 30 días", "Un mínimo, por lo mismo",
+                        _pct(u["activos_30d"], u["total"])),
+                  v.kpi("pin", v.num(u["con_lista"]), "Con lista de Google Maps", "Lista ya procesada",
+                        _pct(u["con_lista"], u["total"]))),
+        v.rejilla("r4",
+                  v.kpi("check", v.num(n_visitas), "Visitas («He ido»)", "Todas las de todos los usuarios",
+                        *v.cambio(por_visitas.values), serie=por_visitas.values),
+                  v.kpi("estrella", v.num(con_resena), "Con reseña", "Con estrellas o comentario", _pct(con_resena, n_visitas)),
+                  v.kpi("amigos", v.num(aceptadas), "Amistades", f"Más {v.num(pendientes)} pendientes"),
+                  v.kpi("corazon", v.num(match["swipes"]), "Food match",
+                        f"{v.num(match['personas'])} personas · «me gusta» {me_gusta}", serie=swipes.values)),
+        v.rejilla("r21",
+                  v.tarjeta("Altas y visitas por semana",
+                            "Las altas solo cuentan cuentas con email: las de Google no guardan fecha",
+                            v.columnas(_semanas(altas), [("altas", list(altas.values), "oscura"),
+                                                         ("visitas", list(por_visitas.values), "rayas")], cada=2)),
+                  v.tarjeta("Los más guardados", "En cuántas listas está cada restaurante", v.barras_h(top))),
+        v.rejilla("",
+                  v.tarjeta("Food match", "Swipes por semana",
+                            v.columnas(_semanas(swipes), [("swipes", list(swipes.values), "rayas")], alto=200))),
+    ])
 
 
-def pestana_salud(r):
+def salud(r):
     rest = m.resumen_restaurantes(r.get("restaurantes"))
-    st.subheader("Restaurantes analizados")
-    c = st.columns(4)
-    c[0].metric("Restaurantes", _num(rest["total"]))
-    c[1].metric(f"Con {m.RESENAS_COMPLETO} reseñas", _num(rest["completos"]), help="Análisis completo.")
-    c[2].metric(f"Con menos de {m.RESENAS_POCAS} reseñas", _num(rest["pocas_resenas"]),
-                help="Análisis poco fiable: candidatos a completar con el procesador.")
-    c[3].metric("Reseñas leídas de media", rest["resenas_media"])
-    st.caption("Restaurantes según cuántas reseñas se leyeron")
-    st.bar_chart(m.tramos_resenas(r.get("restaurantes")), y_label="restaurantes")
-
-    st.subheader("Fotos y fichas")
-    c = st.columns(4)
-    c[0].metric("Sin foto principal", _num(rest["sin_foto"]))
-    c[1].metric("Galería sin mirar", _num(rest["galeria_pendiente"]))
-    c[2].metric(f"Galería con menos de {m.FOTOS_EXTRA_COMPLETAS} fotos", _num(rest["galeria_incompleta"]))
-    c[3].metric("Sitios sin ficha rápida", _num(r.get("sin_ficha")),
-                help=f"Y {_num(r.get('sin_verificar'))} sin comprobar nunca si siguen abiertos")
-
+    tramos = m.tramos_resenas(r.get("restaurantes"))
     tamano = r.get("tamano") or {}
+    mb = 1024 ** 2
+    en_bd, fotos = tamano.get("base de datos", 0), tamano.get("fotos", 0)
     if tamano:
-        st.subheader("Espacio")
-        izq, der = st.columns(2)
-        en_bd, fotos = tamano.get("base de datos", 0), tamano.get("fotos", 0)
-        izq.progress(min(1.0, en_bd / m.LIMITE_BD_GRATIS),
-                     text=f"Base de datos: {en_bd / 1024 ** 2:.0f} MB de {m.LIMITE_BD_GRATIS / 1024 ** 2:.0f} MB gratis")
-        der.metric("Fotos en Supabase Storage", f"{fotos / 1024 ** 2:.0f} MB",
-                   help="Las nuevas van a Cloudflare R2; esto es lo que queda en Supabase.")
+        espacio = (v.donut([("Usado", round(en_bd / mb), v.GRANATE),
+                            ("Libre", round(max(0, m.LIMITE_BD_GRATIS - en_bd) / mb), v.ROSA)],
+                           f"{en_bd / m.LIMITE_BD_GRATIS:.0%}", f"de {m.LIMITE_BD_GRATIS // mb} MB gratis")
+                   + f'<div class="aviso">Fotos que quedan en Supabase Storage: <b>{fotos / mb:.0f} MB</b> '
+                     f'(las nuevas van a Cloudflare R2)</div>')
+    else:
+        espacio = '<div class="aviso">Sin datos de tamaño.</div>'
+    return "".join([
+        v.rejilla("r4",
+                  v.kpi("bd", v.num(rest["total"]), "Restaurantes", "Analizados en el catálogo", destacada=True),
+                  v.kpi("check", v.num(rest["completos"]), f"Con {m.RESENAS_COMPLETO} reseñas", "Análisis completo",
+                        _pct(rest["completos"], rest["total"]), "verde"),
+                  v.kpi("alerta", v.num(rest["pocas_resenas"]), f"Con menos de {m.RESENAS_POCAS} reseñas",
+                        "Poco fiables: candidatos a completar", _pct(rest["pocas_resenas"], rest["total"]), "rojo"),
+                  v.kpi("estrella", rest["resenas_media"], "Reseñas leídas de media", f"El máximo son {m.RESENAS_COMPLETO}")),
+        v.rejilla("r21",
+                  v.tarjeta("Restaurantes según reseñas leídas", "Cuantas más, más fiable el análisis",
+                            v.columnas(list(tramos.index), [("restaurantes", [int(x) for x in tramos.values], "rayas")])),
+                  v.tarjeta("Espacio", "Base de datos de Supabase", espacio)),
+        v.rejilla("r4",
+                  v.kpi("foto", v.num(rest["sin_foto"]), "Sin foto principal"),
+                  v.kpi("lupa", v.num(rest["galeria_pendiente"]), "Galería sin mirar"),
+                  v.kpi("foto", v.num(rest["galeria_incompleta"]), f"Galería con menos de {m.FOTOS_EXTRA_COMPLETAS} fotos"),
+                  v.kpi("pin", v.num(r.get("sin_ficha")), "Sitios sin ficha rápida",
+                        f"Y {v.num(r.get('sin_verificar'))} sin comprobar nunca si siguen abiertos")),
+    ])
 
 
-def pestana_denuncias(r):
-    filas = m.denuncias_pendientes(r.get("denuncias"), r.get("perfiles"))
+def denuncias(filas):
     if not filas:
-        st.success("No hay denuncias sin revisar.")
-        return
-    st.warning(f"{len(filas)} denuncias sin revisar. Apple pide actuar en menos de 24 h.")
-    st.dataframe(filas, hide_index=True, width="stretch")
-    st.caption("Para resolverla, en Supabase → Table Editor: borra la reseña (tabla visitas, por su ID visita) o la "
-               "cuenta si hace falta, y marca la denuncia como revisada (tabla denuncias, revisada = true).")
+        return v.rejilla("", v.tarjeta("", "", '<div class="vacio"><b>Todo en orden</b>No hay denuncias sin revisar.</div>'))
+    return (v.rejilla("", *[v.denuncia(f) for f in filas])
+            + '<div class="aviso">Para resolverla, en Supabase → Table Editor: borra la reseña (tabla visitas, por su ID '
+              'visita) o la cuenta si hace falta, y marca la denuncia como revisada (tabla denuncias, revisada = true).</div>')
 
 
+# ------------------------------------------------------------------ página
 _entrar()
-cabecera, boton = st.columns([5, 1])
-cabecera.title("📊 Panel")
-if boton.button("↻ Actualizar", width="stretch"):
-    _datos.clear()
-    _top_guardados.clear()
 datos = _datos()
-for error in datos["_errores"]:
-    st.warning(f"No se ha podido leer {error}")
-analisis, uso, salud, denuncias = st.tabs(["Análisis", "Usuarios y uso", "Salud de los datos", "Denuncias"])
-with denuncias:
-    pestana_denuncias(datos)
-with analisis:
-    pestana_analisis(datos)
-with uso:
-    pestana_uso(datos)
-with salud:
-    pestana_salud(datos)
-st.caption("Datos de hace como mucho 10 minutos · solo lectura")
+pendientes = m.denuncias_pendientes(datos.get("denuncias"), datos.get("perfiles"))
+esperando = m.resumen_solicitudes(datos.get("solicitudes"))[0]["esperando"]
+TITULOS = {
+    "analisis": ("Análisis", "Los sitios de Descubrir y lo que piden los usuarios"),
+    "uso": ("Usuarios y uso", "Quién usa la app y qué hace en ella"),
+    "salud": ("Salud de los datos", "Reseñas leídas, fotos, fichas y espacio"),
+    "denuncias": ("Denuncias", f"{len(pendientes)} sin revisar · Apple pide actuar en menos de 24 h"
+                  if pendientes else "Reseñas y perfiles denunciados por los usuarios"),
+}
+seccion = st.query_params.get("s", "analisis")
+if seccion not in TITULOS:
+    seccion = "analisis"
+
+lateral, principal = st.columns([1, 4.3], gap="medium")
+with lateral:
+    st.html(v.nav(seccion, {"denuncias": (len(pendientes), ""), "analisis": (esperando, "suave")}, st.user.get("name")))
+    st.button("Cerrar sesión", on_click=st.logout, key="salir")
+with principal:
+    cab, boton = st.columns([5, 1], vertical_alignment="center")
+    cab.html(v.cabecera(*TITULOS[seccion]))
+    if boton.button("↻ Actualizar", key="actualizar", width="stretch"):
+        _datos.clear()
+        _top_guardados.clear()
+        st.rerun()
+    for error in datos["_errores"]:
+        st.warning(f"No se ha podido leer {error}")
+    st.html(denuncias(pendientes) if seccion == "denuncias" else {"analisis": analisis, "uso": uso, "salud": salud}[seccion](datos))
+    st.caption("Datos de hace como mucho 10 minutos · solo lectura")

@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "panel"))
 import metricas as m  # noqa: E402
+import vistas as v  # noqa: E402
 
 AHORA = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)   # miércoles
 
@@ -120,19 +121,21 @@ def panel(monkeypatch):
     monkeypatch.setattr(m, "recoger", lambda base: _datos_falsos())
     monkeypatch.setattr(m, "nombres_top", lambda base, conteo, n=10: [("Casa Lucio", 2)])
 
-    def abrir(correo):
+    def abrir(correo, seccion=None):
         monkeypatch.setattr(st, "user", _Usuario(correo))
         at = AppTest.from_file(str(RAIZ / "panel" / "panel.py"), default_timeout=60)
         at.secrets["supabase"] = {"url": "https://falso.supabase.co", "clave_servicio": "falsa"}
         at.secrets["auth"] = {"redirect_uri": "http://localhost:8501/oauth2callback"}
         at.secrets["panel"] = {"administradores": ["jefe@x.es"]}
+        if seccion:
+            at.query_params["s"] = seccion
         return at.run()
     return abrir
 
 
 def _texto(at):
-    partes = [e.value for e in at.markdown] + [e.value for e in at.caption] + [e.value for e in at.subheader]
-    partes += [f"{e.label} {e.value}" for e in at.metric] + [e.value.to_csv() for e in at.dataframe]
+    """Todo lo que pinta la página: el HTML de st.html (tarjetas, gráficas, barra lateral) y el texto de Streamlit."""
+    partes = [e.proto.body for e in at.get("html")] + [e.value for e in at.markdown] + [e.value for e in at.caption]
     return "\n".join(str(p) for p in partes)
 
 
@@ -150,15 +153,34 @@ def test_otra_cuenta_no_entra(panel):
     assert not at.metric
 
 
-def test_el_administrador_ve_los_tres_cuadros_sin_correos(panel):
-    at = panel("Jefe@x.es")
-    assert not at.exception
-    assert [t.label for t in at.tabs] == ["Análisis", "Usuarios y uso", "Salud de los datos", "Denuncias"]
-    valores = {e.label: e.value for e in at.metric}
-    assert valores["Analizados"] == "10" and valores["Esperando"] == "1" and valores["Usuarios"] == "1"
-    texto = _texto(at)
-    assert "Bar Pepe" in texto and "Casa Lucio" in texto and "Comentario feo" in texto
-    assert "secreto@correo.es" not in texto and "otro@correo.es" not in texto
+def test_el_administrador_ve_las_cuatro_secciones_sin_correos(panel):
+    esperado = {None: ["Bar Pepe", ">Analizados<", 'href="?s=denuncias"'], "uso": ["Casa Lucio", ">Usuarios<"],
+                "salud": [">Restaurantes<", "Supabase Storage"], "denuncias": ["Comentario feo", "1 sin revisar"]}
+    for seccion, textos in esperado.items():
+        at = panel("Jefe@x.es", seccion)
+        assert not at.exception, seccion
+        texto = _texto(at)
+        assert all(t in texto for t in textos), (seccion, [t for t in textos if t not in texto])
+        assert "secreto@correo.es" not in texto and "otro@correo.es" not in texto
+
+
+def test_seccion_desconocida_va_a_analisis(panel):
+    at = panel("jefe@x.es", "<script>")
+    assert not at.exception and "Bar Pepe" in _texto(at) and "<script>" not in _texto(at)
+
+
+def test_vistas_escapan_el_texto_de_los_usuarios():
+    malo = '<img src=x onerror="alert(1)">'
+    html = v.tabla([{"Sitio": malo, "Estado": "pendiente"}], ["Sitio", "Estado"], estado="Estado")
+    html += v.barras_h([(malo, 3)]) + v.denuncia({"Reseña denunciada": malo, "Motivo": malo})
+    assert 'onerror="alert' not in html and "&lt;img src=x onerror=" in html   # las <img> propias son los SVG
+
+
+def test_vistas_cambio_y_tope_del_eje():
+    assert v.cambio([4, 5]) == ("+25 %", "verde") and v.cambio([4, 2]) == ("-50 %", "rojo")
+    assert v.cambio([0, 3]) == (None, "neutra") and v.cambio([7]) == (None, "neutra")
+    assert [v._redondo(x) for x in (1, 3, 7, 10, 34, 120)] == [1, 5, 10, 10, 50, 200]
+    assert "data:image/svg+xml" in v.columnas(["a", "b"], [("x", [0, 0], "rayas")])   # todo a cero no rompe
 
 
 def test_denuncias_pendientes_con_alias_y_sin_las_revisadas():
