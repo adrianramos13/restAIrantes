@@ -77,8 +77,9 @@ def _tareas(base):
         "en_listas": lambda: pag("lista_restaurantes", {
             "select": "lista_id,restaurante_id", "order": "lista_id,restaurante_id"}, TODO),
         "perfiles": lambda: pag("perfiles", {"select": "usuario,nombre,alias,zona", "order": "usuario"}, TODO),
-        "visitas": lambda: pag("visitas", {"select": "usuario,nota,comentario,creado_en", "order": "creado_en"}, TODO),
-        "deslizados": lambda: pag("deslizados", {"select": "usuario,gusta,creado_en", "order": "creado_en"}, TODO),
+        "visitas": lambda: pag("visitas", {"select": "usuario,restaurante_id,nota,comentario,anadido_por,creado_en",
+                                            "order": "creado_en"}, TODO),
+        "deslizados": lambda: pag("deslizados", {"select": "usuario,restaurante_id,gusta,creado_en", "order": "creado_en"}, TODO),
         "amistades": lambda: pag("amistades", {"select": "solicitante,destinatario,estado,creado_en", "order": "creado_en"}, TODO),
         "dispositivos": lambda: pag("dispositivos", {"select": "usuario,plataforma,visto_en", "order": "token"}, TODO),
         "eatlist": lambda: pag("eatlist", {"select": "usuario,creado_en", "order": "creado_en"}, TODO),
@@ -102,6 +103,11 @@ def recoger(base):
             valor = None
         resultado[nombre] = pd.DataFrame(valor) if isinstance(valor, list) else valor
     return resultado
+
+
+def nombres(base, ids):
+    """{restaurante_id: nombre} (lo que no se encuentre, sin nombre)."""
+    return base.nombres_de(list(ids)) if ids else {}
 
 
 def nombres_top(base, conteo, n=10):
@@ -406,4 +412,99 @@ def listas_resumen(r):
         "mayor": int(tamanos.max()) if len(tamanos) else 0,
         "vacias": int((tamanos == 0).sum()),
         "top": top,
+    }
+
+
+# ---------------- detalles de la segunda fila de «Usuarios y uso» ----------------
+# Devuelven restaurantes por id (el panel pone los nombres) y personas por @alias o nombre (nunca su correo).
+DIAS_SEMANA = ["L", "M", "X", "J", "V", "S", "D"]
+
+
+def _con(df, *columnas):
+    """El DataFrame si tiene datos y esas columnas; si no, None."""
+    return None if _vacio(df) or not set(columnas) <= set(df) else df
+
+
+def _ids_top(serie, n=8):
+    return [(int(i), int(v)) for i, v in serie.head(n).items()]
+
+
+def _ultimas(df, r, n, *extra):
+    etiquetas = _etiquetas(r)
+    df = df.assign(_f=_fechas(df["creado_en"])).sort_values("_f", ascending=False).head(n)
+    return [{"persona": etiquetas.get(f["usuario"].lower(), "Sin perfil"), "restaurante": int(f["restaurante_id"]),
+             "fecha": f["_f"], **{c: f.get(c) for c in extra}} for _, f in df.iterrows()]
+
+
+def visitas_detalle(r, n=10):
+    v = _con(r.get("visitas"), "usuario", "restaurante_id", "creado_en")
+    if v is None:
+        return {"total": 0, "personas": 0, "restaurantes": 0, "en_grupo": 0, "dias": [0] * 7, "top": [], "ultimas": []}
+    dia = _fechas(v["creado_en"]).dt.tz_convert("Europe/Madrid").dt.weekday.value_counts()
+    return {
+        "total": len(v), "personas": int(v["usuario"].nunique()), "restaurantes": int(v["restaurante_id"].nunique()),
+        "en_grupo": int(v["anadido_por"].notna().sum()) if "anadido_por" in v else 0,
+        "dias": [int(dia.get(d, 0)) for d in range(7)],
+        "top": _ids_top(v["restaurante_id"].value_counts()),
+        "ultimas": _ultimas(v, r, n, "nota"),
+    }
+
+
+TRAMOS_NOTA = [x / 2 for x in range(1, 11)]   # 0,5 … 5 estrellas
+
+
+def resenas_detalle(r, n=8, minimo=2):
+    v = _con(r.get("visitas"), "usuario", "restaurante_id", "nota", "comentario", "creado_en")
+    if v is None:
+        return {"con_nota": 0, "media": None, "con_comentario": 0, "notas": [0] * 10, "mejores": [], "comentarios": []}
+    notas = pd.to_numeric(v["nota"], errors="coerce")
+    texto = v["comentario"].fillna("").astype(str).str.strip()
+    cuenta = notas.dropna().round(1).value_counts()
+    por_sitio = v.assign(n=notas).dropna(subset=["n"]).groupby("restaurante_id")["n"].agg(["mean", "size"])
+    mejores = por_sitio[por_sitio["size"] >= minimo].sort_values(["mean", "size"], ascending=False).head(8)
+    con_texto = v[texto != ""]
+    return {
+        "con_nota": int(notas.notna().sum()), "media": round(float(notas.mean()), 2) if notas.notna().any() else None,
+        "con_comentario": len(con_texto),
+        "notas": [int(cuenta.get(x, 0)) for x in TRAMOS_NOTA],
+        "mejores": [(int(i), round(float(f["mean"]), 1), int(f["size"])) for i, f in mejores.iterrows()],
+        "comentarios": _ultimas(con_texto, r, n, "nota", "comentario"),
+    }
+
+
+def amistades_detalle(r, ahora=None):
+    a = _con(r.get("amistades"), "solicitante", "destinatario", "estado", "creado_en")
+    vacio = {"aceptadas": 0, "pendientes": 0, "pendientes_viejas": 0, "con_amigos": 0, "media": 0.0,
+             "por_semana": por_semana([], ahora=ahora), "top": []}
+    if a is None:
+        return vacio
+    ahora = pd.Timestamp(ahora or _ahora())
+    ok = a[a["estado"] == "aceptada"]
+    pend = a[a["estado"] == "pendiente"]
+    amigos = pd.concat([ok["solicitante"], ok["destinatario"]]).str.lower().value_counts()
+    etiquetas = _etiquetas(r)
+    return {
+        "aceptadas": len(ok), "pendientes": len(pend),
+        "pendientes_viejas": int((_fechas(pend["creado_en"]) < ahora - pd.Timedelta(days=7)).sum()),
+        "con_amigos": len(amigos), "media": round(float(amigos.mean()), 1) if len(amigos) else 0.0,
+        "por_semana": por_semana(ok["creado_en"], ahora=ahora),
+        "top": [(etiquetas.get(u, "Sin perfil"), int(n)) for u, n in amigos.head(8).items()],
+    }
+
+
+def match_detalle(r, ahora=None):
+    d = _con(r.get("deslizados"), "usuario", "restaurante_id", "gusta", "creado_en")
+    if d is None:
+        return {"personas": 0, "por_persona": 0.0, "gusta_semana": por_semana([], ahora=ahora),
+                "paso_semana": por_semana([], ahora=ahora), "gustan": [], "rechazados": [], "top": []}
+    gusta = d["gusta"].astype(bool)
+    etiquetas = _etiquetas(r)
+    quien = d["usuario"].str.lower().value_counts()
+    return {
+        "personas": len(quien), "por_persona": round(len(d) / len(quien), 1),
+        "gusta_semana": por_semana(d.loc[gusta, "creado_en"], ahora=ahora),
+        "paso_semana": por_semana(d.loc[~gusta, "creado_en"], ahora=ahora),
+        "gustan": _ids_top(d.loc[gusta, "restaurante_id"].value_counts()),
+        "rechazados": _ids_top(d.loc[~gusta, "restaurante_id"].value_counts(), 5),
+        "top": [(etiquetas.get(u, "Sin perfil"), int(n)) for u, n in quien.head(8).items()],
     }

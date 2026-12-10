@@ -142,11 +142,14 @@ def uso(r):
                         _pct(u["con_lista"], u["total"]), enlace="?s=uso&d=listas")),
         v.rejilla("r4",
                   v.kpi("check", v.num(n_visitas), "Visitas («He ido»)", "Todas las de todos los usuarios",
-                        *v.cambio(por_visitas.values), serie=por_visitas.values),
-                  v.kpi("estrella", v.num(con_resena), "Con reseña", "Con estrellas o comentario", _pct(con_resena, n_visitas)),
-                  v.kpi("amigos", v.num(aceptadas), "Amistades", f"Más {v.num(pendientes)} pendientes"),
+                        *v.cambio(por_visitas.values), serie=por_visitas.values, enlace="?s=uso&d=visitas"),
+                  v.kpi("estrella", v.num(con_resena), "Con reseña", "Con estrellas o comentario", _pct(con_resena, n_visitas),
+                        enlace="?s=uso&d=resenas"),
+                  v.kpi("amigos", v.num(aceptadas), "Amistades", f"Más {v.num(pendientes)} pendientes",
+                        enlace="?s=uso&d=amistades"),
                   v.kpi("corazon", v.num(match["swipes"]), "Food match",
-                        f"{v.num(match['personas'])} personas · «me gusta» {me_gusta}", serie=swipes.values)),
+                        f"{v.num(match['personas'])} personas · «me gusta» {me_gusta}", serie=swipes.values,
+                        enlace="?s=uso&d=match")),
         v.rejilla("r21",
                   v.tarjeta("Altas y visitas por semana",
                             "Las altas solo cuentan cuentas con email: las de Google no guardan fecha",
@@ -199,6 +202,10 @@ DETALLES = {
     "usuarios": ("Usuarios", "Quién usa Usmea y cómo la usa"),
     "actividad": ("Actividad", "Qué pasa en la app día a día"),
     "listas": ("Listas de Google Maps", "En qué estado están y cuántos restaurantes traen"),
+    "visitas": ("Visitas", "Adónde va la gente y cuándo"),
+    "resenas": ("Reseñas", "Qué nota ponen y qué escriben"),
+    "amistades": ("Amistades", "Cómo se conecta la gente en Usmea"),
+    "match": ("Food match", "Qué gusta y qué no al deslizar"),
 }
 ORDEN = {"Actividad": ("Última actividad", False), "Alta": ("Alta", False), "Restaurantes": ("Restaurantes", False),
          "Visitas": ("Visitas", False), "Amigos": ("Amigos", False), "Nombre": ("Usuario", True)}
@@ -282,6 +289,108 @@ def detalle_listas(r):
     ])
 
 
+@st.cache_data(ttl=600)
+def _nombres(ids):
+    return m.nombres(_base(), ids)
+
+
+def _nota(n):
+    return "—" if n is None or n != n else f"★ {float(n):g}".replace(".", ",")
+
+
+def _cuando(f):
+    ahora = m.pd.Timestamp.now(tz="Europe/Madrid").tz_localize(None)
+    return v.hace(f.tz_convert("Europe/Madrid").tz_localize(None), ahora) if f == f else "—"
+
+
+def detalle_visitas(r):
+    d = m.visitas_detalle(r)
+    nom = _nombres(tuple(sorted({i for i, _ in d["top"]} | {f["restaurante"] for f in d["ultimas"]})))
+    filas = [{"Persona": f["persona"], "Restaurante": nom.get(f["restaurante"], "?"), "Nota": _nota(f["nota"]),
+              "Cuándo": _cuando(f["fecha"])} for f in d["ultimas"]]
+    return "".join([
+        v.rejilla("r4",
+                  v.kpi("usuarios", v.num(d["personas"]), "Personas que han ido", "Con al menos un «He ido»", destacada=True),
+                  v.kpi("check", f"{d['total'] / d['personas']:.1f}".replace(".", ",") if d["personas"] else "—",
+                        "Visitas por persona", "Entre las que han ido"),
+                  v.kpi("pin", v.num(d["restaurantes"]), "Restaurantes distintos", "Visitados al menos una vez"),
+                  v.kpi("amigos", v.num(d["en_grupo"]), "Fueron en grupo", "Un amigo les apuntó a su visita",
+                        _pct(d["en_grupo"], d["total"]))),
+        v.rejilla("r21",
+                  v.tarjeta("Qué días se sale a comer", "Visitas por día de la semana",
+                            v.columnas(m.DIAS_SEMANA, [("visitas", d["dias"], "rayas")])),
+                  v.tarjeta("Los más visitados", "Restaurantes con más «He ido»",
+                            v.barras_h([(nom.get(i, "?"), n) for i, n in d["top"]]))),
+        v.rejilla("", v.tarjeta("Últimas visitas", "Las más recientes primero",
+                                v.tabla(filas, ["Persona", "Restaurante", "Nota", "Cuándo"]))),
+    ])
+
+
+def detalle_resenas(r):
+    d = m.resenas_detalle(r)
+    nom = _nombres(tuple(sorted({i for i, _, _ in d["mejores"]} | {f["restaurante"] for f in d["comentarios"]})))
+    cinco = d["notas"][-1]
+    filas = [{"Persona": f["persona"], "Restaurante": nom.get(f["restaurante"], "?"), "Nota": _nota(f["nota"]),
+              "Comentario": f["comentario"], "Cuándo": _cuando(f["fecha"])} for f in d["comentarios"]]
+    return "".join([
+        v.rejilla("r4",
+                  v.kpi("estrella", _nota(d["media"]), "Nota media", "De todas las visitas con estrellas", destacada=True),
+                  v.kpi("check", v.num(d["con_nota"]), "Con estrellas", "Visitas valoradas"),
+                  v.kpi("envio", v.num(d["con_comentario"]), "Con comentario", "Escribieron algo", _pct(d["con_comentario"], d["con_nota"])),
+                  v.kpi("corazon", v.num(cinco), "De 5 estrellas", "Las mejores experiencias", _pct(cinco, d["con_nota"]), "verde")),
+        v.rejilla("r21",
+                  v.tarjeta("Cuántas estrellas ponen", "Reseñas por nota",
+                            v.columnas([f"{x:g}".replace(".", ",") for x in m.TRAMOS_NOTA], [("reseñas", d["notas"], "rayas")])),
+                  v.tarjeta("Mejor valorados", "Con 2 reseñas o más",
+                            v.barras_h([(f"{nom.get(i, '?')} ({n})", media) for i, media, n in d["mejores"]], formato=_nota))),
+        v.rejilla("", v.tarjeta("Últimos comentarios", "Para vigilar lo que se publica",
+                                v.tabla(filas, ["Persona", "Restaurante", "Nota", "Comentario", "Cuándo"]))),
+    ])
+
+
+def detalle_amistades(r):
+    d = m.amistades_detalle(r)
+    total = m.usuarios(r)["total"]
+    return "".join([
+        v.rejilla("r4",
+                  v.kpi("amigos", v.num(d["con_amigos"]), "Personas con amigos", "Al menos una amistad aceptada",
+                        _pct(d["con_amigos"], total), destacada=True),
+                  v.kpi("usuarios", f"{d['media']:g}".replace(".", ","), "Amigos de media", "Entre quienes tienen alguno"),
+                  v.kpi("reloj", v.num(d["pendientes"]), "Solicitudes sin responder", "Pendientes de aceptar"),
+                  v.kpi("alerta", v.num(d["pendientes_viejas"]), "Sin responder hace +7 días", "Quizá no vieron el aviso",
+                        "revisar" if d["pendientes_viejas"] else None, "rojo")),
+        v.rejilla("r21",
+                  v.tarjeta("Amistades nuevas por semana", f"Últimas {m.SEMANAS} semanas (por la fecha de la solicitud)",
+                            v.columnas(_semanas(d["por_semana"]), [("amistades", list(d["por_semana"].values), "rayas")], cada=2)),
+                  v.tarjeta("Quién tiene más amigos", "Amistades aceptadas", v.barras_h(d["top"]))),
+    ])
+
+
+def detalle_match(r):
+    d = m.match_detalle(r)
+    total = m.usuarios(r)["total"]
+    nom = _nombres(tuple(sorted({i for i, _ in d["gustan"] + d["rechazados"]})))
+    gusta, paso = d["gusta_semana"], d["paso_semana"]
+    return "".join([
+        v.rejilla("r4",
+                  v.kpi("usuarios", v.num(d["personas"]), "Lo han probado", "Personas con algún swipe",
+                        _pct(d["personas"], total), destacada=True),
+                  v.kpi("rayo", f"{d['por_persona']:g}".replace(".", ","), "Swipes por persona", "Entre quienes lo usan"),
+                  v.kpi("corazon", v.num(int(gusta.iloc[-1])), "«Me gusta» esta semana", "Entran en su lista",
+                        *v.cambio(gusta.values), serie=gusta.values),
+                  v.kpi("cerrado", v.num(int(paso.iloc[-1])), "«Paso» esta semana", "No vuelven a salirles",
+                        *v.cambio(paso.values), serie=paso.values)),
+        v.rejilla("r21",
+                  v.tarjeta("Me gusta y paso por semana", f"Últimas {m.SEMANAS} semanas",
+                            v.columnas(_semanas(gusta), [("paso", list(paso.values), "oscura"),
+                                                         ("me gusta", list(gusta.values), "rayas")], cada=2)),
+                  v.tarjeta("Los que más gustan", "Más «me gusta»", v.barras_h([(nom.get(i, "?"), n) for i, n in d["gustan"]]))),
+        v.rejilla("r11",
+                  v.tarjeta("Los más rechazados", "Más «paso»", v.barras_h([(nom.get(i, "?"), n) for i, n in d["rechazados"]])),
+                  v.tarjeta("Quién desliza más", "Swipes por persona", v.barras_h(d["top"]))),
+    ])
+
+
 def denuncias(filas):
     if not filas:
         return v.rejilla("", v.tarjeta("", "", '<div class="vacio"><b>Todo en orden</b>No hay denuncias sin revisar.</div>'))
@@ -327,8 +436,9 @@ with principal:
         detalle_usuarios(datos)
     elif detalle == "actividad":
         st.html(detalle_actividad(datos, 7 if st.query_params.get("p") == "7" else 30))
-    elif detalle == "listas":
-        st.html(detalle_listas(datos))
+    elif detalle in ("listas", "visitas", "resenas", "amistades", "match"):
+        st.html({"listas": detalle_listas, "visitas": detalle_visitas, "resenas": detalle_resenas,
+                 "amistades": detalle_amistades, "match": detalle_match}[detalle](datos))
     else:
         st.html(denuncias(pendientes) if seccion == "denuncias"
                 else {"analisis": analisis, "uso": uso, "salud": salud}[seccion](datos))

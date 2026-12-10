@@ -152,8 +152,9 @@ def _corto(v):
     return f"{v / 1000:.1f}k".replace(".0k", "k") if v >= 1000 else f"{v:g}"
 
 
-def barras_h(filas, unidad=""):
-    """Lista de barras horizontales: [(nombre, valor)], cada una con sus iniciales de color."""
+def barras_h(filas, unidad="", formato=None):
+    """Lista de barras horizontales: [(nombre, valor)], cada una con sus iniciales de color. `formato`: cómo se
+    escribe el valor (por defecto, número entero con puntos de miles)."""
     if not filas:
         return '<div class="aviso">Aún no hay datos.</div>'
     tope = max(v for _, v in filas) or 1
@@ -164,7 +165,7 @@ def barras_h(filas, unidad=""):
         out.append(f'<div class="hfila"><span class="ini" style="background:{color}">{escape(iniciales)}</span>'
                    f'<span class="nom" title="{escape(str(nombre))}">{escape(str(nombre))}</span><span class="pista">'
                    f'<span style="width:{100 * valor / tope:.1f}%;background:{color}"></span></span>'
-                   f'<span class="num">{num(valor)}{escape(unidad)}</span></div>')
+                   f'<span class="num">{escape(formato(valor)) if formato else num(valor)}{escape(unidad)}</span></div>')
     return "".join(out)
 
 

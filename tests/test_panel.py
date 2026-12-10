@@ -105,9 +105,11 @@ def _datos_falsos():
         "listas": pd.DataFrame({"usuario": [secreto], "estado": ["lista"], "actualizado_en": [fecha]}),
         "en_listas": pd.DataFrame({"restaurante_id": [1, 1, 2]}),
         "perfiles": pd.DataFrame({"usuario": [secreto], "alias": [None], "zona": [None]}),
-        "visitas": pd.DataFrame({"usuario": [secreto], "nota": [4.5], "comentario": [None], "creado_en": [fecha]}),
-        "deslizados": pd.DataFrame({"usuario": [secreto], "gusta": [True], "creado_en": [fecha]}),
-        "amistades": pd.DataFrame({"estado": ["aceptada"], "creado_en": [fecha]}),
+        "visitas": pd.DataFrame({"usuario": [secreto], "restaurante_id": [1], "nota": [4.5], "comentario": ["Riquísimo"],
+                                 "anadido_por": [None], "creado_en": [fecha]}),
+        "deslizados": pd.DataFrame({"usuario": [secreto], "restaurante_id": [2], "gusta": [True], "creado_en": [fecha]}),
+        "amistades": pd.DataFrame({"solicitante": [secreto], "destinatario": ["otro@correo.es"], "estado": ["aceptada"],
+                                   "creado_en": [fecha]}),
         "eatlist": pd.DataFrame(), "auth": pd.DataFrame(),
         "denuncias": pd.DataFrame([{"denunciante": "otro@correo.es", "denunciado": secreto, "motivo": "ofensivo",
                                     "detalle": None, "contenido": "Comentario feo", "visita_id": 9, "revisada": False,
@@ -120,6 +122,7 @@ def _datos_falsos():
 def panel(monkeypatch):
     monkeypatch.setattr(m, "recoger", lambda base: _datos_falsos())
     monkeypatch.setattr(m, "nombres_top", lambda base, conteo, n=10: [("Casa Lucio", 2)])
+    monkeypatch.setattr(m, "nombres", lambda base, ids: {i: f"Sitio {i}" for i in ids})
 
     def abrir(correo, seccion=None):
         monkeypatch.setattr(st, "user", _Usuario(correo))
@@ -167,7 +170,11 @@ def test_el_administrador_ve_las_cuatro_secciones_sin_correos(panel):
 def test_cada_detalle_trae_informacion_distinta_y_sin_correos(panel):
     esperado = {"usuarios": ["Con @usuario", "Sin confirmar el correo", "Persona", "Sin perfil"],
                 "actividad": ["Activos hoy", "Qué hacen", "Los más activos"],
-                "listas": ["Restaurantes por lista", "Tamaño de las listas", "Las listas más grandes"]}
+                "listas": ["Restaurantes por lista", "Tamaño de las listas", "Las listas más grandes"],
+                "visitas": ["Qué días se sale a comer", "Últimas visitas", "Sitio 1"],
+                "resenas": ["Nota media", "Últimos comentarios", "Riquísimo"],
+                "amistades": ["Amigos de media", "Quién tiene más amigos"],
+                "match": ["Los que más gustan", "Sitio 2", "Quién desliza más"]}
     for clave, textos in esperado.items():
         at = panel("jefe@x.es", "uso")
         at.query_params["d"] = clave
@@ -178,7 +185,8 @@ def test_cada_detalle_trae_informacion_distinta_y_sin_correos(panel):
         assert "secreto@correo.es" not in texto and 'href="?s=uso"' in texto   # «← Usuarios y uso»
     at = panel("jefe@x.es", "uso")
     texto = _texto(at)
-    assert all(f'href="?s=uso&amp;d={d}' in texto for d in ("usuarios", "actividad&amp;p=7", "actividad&amp;p=30", "listas"))
+    assert all(f'href="?s=uso&amp;d={d}' in texto for d in ("usuarios", "actividad&amp;p=7", "actividad&amp;p=30", "listas",
+                                                          "visitas", "resenas", "amistades", "match"))
 
 
 def test_actividad_y_listas():
@@ -247,3 +255,25 @@ def test_denuncias_pendientes_con_alias_y_sin_las_revisadas():
     [fila] = m.denuncias_pendientes(df, perfiles)
     assert fila["Por"] == "@ana" and fila["Denunciado"] == "(sin @alias)" and fila["Motivo"] == "Spam o publicidad"
     assert m.denuncias_pendientes(None, None) == []
+
+
+def test_detalles_de_visitas_resenas_amistades_y_match():
+    ahora = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    r = {"perfiles": pd.DataFrame({"usuario": ["a@x.es", "b@x.es"], "nombre": ["Ana", "Bea"], "alias": ["ana", None]}),
+         "visitas": pd.DataFrame({"usuario": ["a@x.es", "b@x.es", "b@x.es"], "restaurante_id": [1, 1, 2],
+                                  "nota": [5, 4, None], "comentario": ["Top", None, " "], "anadido_por": [None, "a@x.es", None],
+                                  "creado_en": ["2026-12-07T13:00:00Z", "2026-12-08T13:00:00Z", "2026-12-09T13:00:00Z"]}),
+         "amistades": pd.DataFrame({"solicitante": ["a@x.es", "a@x.es"], "destinatario": ["b@x.es", "c@x.es"],
+                                    "estado": ["aceptada", "pendiente"], "creado_en": ["2026-12-01T10:00:00Z"] * 2}),
+         "deslizados": pd.DataFrame({"usuario": ["a@x.es"] * 3, "restaurante_id": [5, 6, 5], "gusta": [True, False, True],
+                                     "creado_en": ["2026-12-09T10:00:00Z"] * 3})}
+    vd = m.visitas_detalle(r)
+    assert (vd["total"], vd["personas"], vd["restaurantes"], vd["en_grupo"]) == (3, 2, 2, 1)
+    assert vd["dias"][0] == 1 and vd["top"][0] == (1, 2) and vd["ultimas"][0]["persona"] == "Bea"
+    rd = m.resenas_detalle(r)
+    assert (rd["con_nota"], rd["media"], rd["con_comentario"]) == (2, 4.5, 1) and rd["mejores"] == [(1, 4.5, 2)]
+    assert rd["comentarios"][0]["comentario"] == "Top" and rd["notas"][-1] == 1
+    ad = m.amistades_detalle(r, ahora)
+    assert (ad["aceptadas"], ad["pendientes"], ad["pendientes_viejas"], ad["con_amigos"]) == (1, 1, 1, 2)
+    md = m.match_detalle(r, ahora)
+    assert md["gustan"] == [(5, 2)] and md["rechazados"] == [(6, 1)] and md["top"] == [("@ana", 3)]
