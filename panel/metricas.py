@@ -73,13 +73,14 @@ def _tareas(base):
         "solicitudes": lambda: pag("solicitudes_analisis", {
             "select": "usuario,creado_en,lugar:lugares(nombre,estado_analisis,actualizado_en)",
             "order": "creado_en.desc"}, TODO),
-        "listas": lambda: pag("listas", {"select": "usuario,estado,actualizado_en", "order": "id"}, TODO),
+        "listas": lambda: pag("listas", {"select": "id,usuario,estado,actualizado_en", "order": "id"}, TODO),
         "en_listas": lambda: pag("lista_restaurantes", {
-            "select": "restaurante_id", "order": "lista_id,restaurante_id"}, TODO),
-        "perfiles": lambda: pag("perfiles", {"select": "usuario,alias,zona", "order": "usuario"}, TODO),
+            "select": "lista_id,restaurante_id", "order": "lista_id,restaurante_id"}, TODO),
+        "perfiles": lambda: pag("perfiles", {"select": "usuario,nombre,alias,zona", "order": "usuario"}, TODO),
         "visitas": lambda: pag("visitas", {"select": "usuario,nota,comentario,creado_en", "order": "creado_en"}, TODO),
         "deslizados": lambda: pag("deslizados", {"select": "usuario,gusta,creado_en", "order": "creado_en"}, TODO),
-        "amistades": lambda: pag("amistades", {"select": "estado,creado_en", "order": "creado_en"}, TODO),
+        "amistades": lambda: pag("amistades", {"select": "solicitante,destinatario,estado,creado_en", "order": "creado_en"}, TODO),
+        "dispositivos": lambda: pag("dispositivos", {"select": "usuario,plataforma,visto_en", "order": "token"}, TODO),
         "eatlist": lambda: pag("eatlist", {"select": "usuario,creado_en", "order": "creado_en"}, TODO),
         "denuncias": lambda: pag("denuncias", {
             "select": "denunciante,denunciado,motivo,detalle,contenido,visita_id,revisada,creado_en", "order": "id"}, TODO),
@@ -204,12 +205,12 @@ def resumen_solicitudes(df, ahora=None):
 
 # (tabla, columna de fecha que cuenta como actividad o None)
 _FUENTES_USUARIOS = [("perfiles", None), ("listas", "actualizado_en"), ("visitas", "creado_en"),
-                     ("deslizados", "creado_en"), ("eatlist", "creado_en"), ("solicitudes", "creado_en")]
+                     ("deslizados", "creado_en"), ("eatlist", "creado_en"), ("solicitudes", "creado_en"),
+                     ("dispositivos", "visto_en")]   # abrir la app (018_notificaciones.sql) también cuenta
 
 
-def usuarios(r, ahora=None):
-    """Personas distintas (por correo, que no sale de aquí) y cuántas han hecho algo en 7 y 30 días."""
-    ahora = pd.Timestamp(ahora or _ahora())
+def _actividad(r):
+    """(correos conocidos, DataFrame {u: correo, f: fecha} de todo lo que cuenta como actividad)."""
     conocidos, actividad = set(), []
     for nombre, fecha in _FUENTES_USUARIOS:
         df = r.get(nombre)
@@ -225,13 +226,20 @@ def usuarios(r, ahora=None):
         conocidos |= set(auth["correo"])
         actividad.append(pd.DataFrame({"u": auth["correo"], "f": _fechas(auth["ultima_entrada"])}))
     act = pd.concat(actividad).dropna() if actividad else pd.DataFrame({"u": [], "f": _fechas([])})
-    listas = r.get("listas")
+    return conocidos - {""}, act
+
+
+def usuarios(r, ahora=None):
+    """Personas distintas (por correo, que no sale de aquí) y cuántas han hecho algo en 7 y 30 días."""
+    ahora = pd.Timestamp(ahora or _ahora())
+    conocidos, act = _actividad(r)
+    auth, listas = r.get("auth"), r.get("listas")
 
     def activos(dias):
         return int(act.loc[act["f"] >= ahora - pd.Timedelta(days=dias), "u"].nunique())
 
     return {
-        "total": len(conocidos - {""}),
+        "total": len(conocidos),
         "activos_7d": activos(7),
         "activos_30d": activos(30),
         "con_lista": 0 if _vacio(listas) else int((listas["estado"] == "lista").sum()),
@@ -266,3 +274,60 @@ def guardados(en_listas):
     if _vacio(en_listas):
         return {}
     return {int(k): int(v) for k, v in en_listas["restaurante_id"].value_counts().items()}
+
+
+def _por_usuario(df, columna="usuario"):
+    """{correo: filas} de un DataFrame (vacío si no hay datos o falta la columna)."""
+    if _vacio(df) or columna not in df:
+        return pd.Series(dtype="int64")
+    return df[columna].str.lower().value_counts()
+
+
+def fichas_usuarios(r):
+    """Una fila por persona para el detalle «Usuarios» del panel, SIN su correo (solo sirve para cruzar tablas):
+    quién es (@alias o nombre), tipo de cuenta, alta, última actividad, lista, visitas, reseñas, amigos, swipes y
+    el móvil con el que abre la app. Las fechas, en hora de Madrid y sin zona."""
+    conocidos, act = _actividad(r)
+    perfiles, auth, listas = r.get("perfiles"), r.get("auth"), r.get("listas")
+    visitas, amistades, moviles = r.get("visitas"), r.get("amistades"), r.get("dispositivos")
+    perfil = {} if _vacio(perfiles) else {u.lower(): f for u, f in zip(perfiles["usuario"], perfiles.to_dict("records"))}
+    cuenta = {} if _vacio(auth) else {c: f for c, f in zip(auth["correo"], auth.to_dict("records"))}
+    lista = {} if _vacio(listas) else {u.lower(): f for u, f in zip(listas["usuario"], listas.to_dict("records"))}
+    en_listas = r.get("en_listas")
+    por_lista = ({} if _vacio(en_listas) or "lista_id" not in en_listas
+                 else en_listas["lista_id"].value_counts().to_dict())
+    con_resena = (pd.Series(dtype="int64") if _vacio(visitas) else
+                  _por_usuario(visitas[visitas["nota"].notna() | visitas["comentario"].notna()]))
+    amigos = pd.Series(dtype="int64")
+    if not _vacio(amistades) and {"solicitante", "destinatario"} <= set(amistades):
+        aceptadas = amistades[amistades["estado"] == "aceptada"]
+        amigos = pd.concat([aceptadas["solicitante"], aceptadas["destinatario"]]).str.lower().value_counts()
+    movil = ({} if _vacio(moviles) else
+             moviles.assign(u=moviles["usuario"].str.lower()).groupby("u")["plataforma"]
+             .agg(lambda p: " + ".join(sorted({x for x in p if isinstance(x, str)})) or "sí").to_dict())
+    ultima = act.groupby("u")["f"].max() if len(act) else pd.Series(dtype="datetime64[ns, UTC]")
+    madrid = lambda f: f.tz_convert("Europe/Madrid").tz_localize(None) if pd.notna(f) else pd.NaT  # noqa: E731
+    cuentas = {k: _por_usuario(r.get(k)) for k in ("visitas", "deslizados")}
+    filas = []
+    for u in sorted(conocidos):
+        p, a, li = perfil.get(u, {}), cuenta.get(u), lista.get(u, {})
+        alias = p.get("alias") if isinstance(p.get("alias"), str) and p.get("alias") else None
+        nombre = p.get("nombre") if isinstance(p.get("nombre"), str) else None
+        filas.append({
+            "Usuario": f"@{alias}" if alias else (nombre or "Sin perfil"),
+            "Nombre": nombre or "",
+            "Cuenta": "Google" if a is None else ("Email" if a.get("confirmado") else "Email sin confirmar"),
+            "Alta": madrid(_fechas([a.get("creado")])[0]) if a else pd.NaT,
+            "Última actividad": madrid(ultima.get(u)),
+            "Lista": li.get("estado") or "—",
+            "Restaurantes": int(por_lista.get(li.get("id"), 0)),
+            "Visitas": int(cuentas["visitas"].get(u, 0)),
+            "Reseñas": int(con_resena.get(u, 0)),
+            "Amigos": int(amigos.get(u, 0)),
+            "Swipes": int(cuentas["deslizados"].get(u, 0)),
+            "Móvil": movil.get(u, "—"),
+            "Zona": "sí" if p.get("zona") else "no",
+        })
+    df = pd.DataFrame(filas, columns=["Usuario", "Nombre", "Cuenta", "Alta", "Última actividad", "Lista", "Restaurantes",
+                                      "Visitas", "Reseñas", "Amigos", "Swipes", "Móvil", "Zona"])
+    return df.sort_values("Última actividad", ascending=False, na_position="last").reset_index(drop=True)

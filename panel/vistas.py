@@ -73,14 +73,17 @@ def chispa(valores, color):
                f'stroke-linejoin="round"/>', 96, 34, "chispa")
 
 
-def kpi(icono_, valor, etiqueta, pie="", pastilla=None, tono="neutra", serie=None, destacada=False):
-    """Tarjeta de una cifra: icono, pastilla opcional (% de cambio), valor, etiqueta, detalle y minigráfica."""
+def kpi(icono_, valor, etiqueta, pie="", pastilla=None, tono="neutra", serie=None, destacada=False, enlace=None):
+    """Tarjeta de una cifra: icono, pastilla opcional (% de cambio), valor, etiqueta, detalle y minigráfica. Con
+    `enlace` (p. ej. "?s=uso&d=usuarios") la tarjeta entera lleva a su detalle."""
     color = "#fff" if destacada else GRANATE
     p = f'<span class="pastilla {tono}">{escape(pastilla)}</span>' if pastilla else ""
-    return (f'<div class="kpi{" destacada" if destacada else ""}"><div class="arriba"><span class="ico">'
-            f'{icono(icono_, color)}</span>{p}</div><div class="valor">{escape(str(valor))}</div>'
-            f'<div class="etq">{escape(etiqueta)}</div><div class="pie">{escape(pie)}</div>'
-            f'{chispa(serie, color) if serie is not None else ""}</div>')
+    ver = '<span class="ver">Ver detalle →</span>' if enlace else ""
+    tarjeta_ = (f'<div class="kpi{" destacada" if destacada else ""}"><div class="arriba"><span class="ico">'
+                f'{icono(icono_, color)}</span>{p}</div><div class="valor">{escape(str(valor))}</div>'
+                f'<div class="etq">{escape(etiqueta)}</div><div class="pie">{escape(pie)}</div>'
+                f'{chispa(serie, color) if serie is not None else ""}{ver}</div>')
+    return f'<a class="enlace" href="{escape(enlace)}" target="_self">{tarjeta_}</a>' if enlace else tarjeta_
 
 
 def tarjeta(titulo, sub, cuerpo, derecha=""):
@@ -228,8 +231,10 @@ def nav(activa, chapas, nombre):
     return "".join(partes)
 
 
-def cabecera(titulo, sub):
-    return f'<div class="cabecera"><h1>{escape(titulo)}</h1><p>{escape(sub)}</p></div>'
+def cabecera(titulo, sub, volver=None):
+    """Título de la sección; `volver` = (enlace, texto) para las vistas de detalle."""
+    atras = f'<a class="volver" href="{escape(volver[0])}" target="_self">← {escape(volver[1])}</a>' if volver else ""
+    return f'<div class="cabecera">{atras}<h1>{escape(titulo)}</h1><p>{escape(sub)}</p></div>'
 
 
 def denuncia(d):

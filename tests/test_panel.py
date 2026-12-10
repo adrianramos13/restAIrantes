@@ -164,6 +164,42 @@ def test_el_administrador_ve_las_cuatro_secciones_sin_correos(panel):
         assert "secreto@correo.es" not in texto and "otro@correo.es" not in texto
 
 
+def test_detalle_de_usuarios_sin_correos(panel):
+    for clave in ("usuarios", "activos30", "con_lista"):
+        at = panel("jefe@x.es", "uso")
+        at.query_params["d"] = clave
+        at.run()
+        assert not at.exception, clave
+        tabla = at.dataframe[0].value
+        assert list(tabla.columns)[:3] == ["Usuario", "Nombre", "Cuenta"]
+        assert "@" not in tabla.to_csv().replace("@ana", "") and "secreto@correo.es" not in _texto(at)
+        assert 'href="?s=uso"' in _texto(at)   # «← Usuarios y uso»
+    at = panel("jefe@x.es", "uso")
+    assert 'href="?s=uso&amp;d=usuarios"' in _texto(at) and "Ver detalle" in _texto(at)
+
+
+def test_fichas_usuarios_cuentan_por_persona_sin_correos():
+    r = {"perfiles": pd.DataFrame({"usuario": ["A@x.es", "b@x.es"], "nombre": ["Ana", "Bea"], "alias": ["ana", None],
+                                   "zona": ["Sol", None]}),
+         "listas": pd.DataFrame({"id": [7], "usuario": ["a@x.es"], "estado": ["lista"], "actualizado_en": ["2026-12-01T10:00:00Z"]}),
+         "en_listas": pd.DataFrame({"lista_id": [7, 7, 7], "restaurante_id": [1, 2, 3]}),
+         "visitas": pd.DataFrame({"usuario": ["a@x.es", "a@x.es"], "nota": [5, None], "comentario": [None, None],
+                                  "creado_en": ["2026-12-02T10:00:00Z", "2026-12-01T10:00:00Z"]}),
+         "amistades": pd.DataFrame({"solicitante": ["a@x.es"], "destinatario": ["b@x.es"], "estado": ["aceptada"],
+                                    "creado_en": ["2026-12-01T10:00:00Z"]}),
+         "dispositivos": pd.DataFrame({"usuario": ["b@x.es", "b@x.es"], "plataforma": ["ios", "android"],
+                                       "visto_en": ["2026-12-03T10:00:00Z", "2026-11-01T10:00:00Z"]}),
+         "auth": pd.DataFrame({"correo": ["b@x.es"], "creado": ["2026-11-01T10:00:00Z"], "ultima_entrada": [None],
+                               "confirmado": [True]})}
+    df = m.fichas_usuarios(r)
+    assert list(df["Usuario"]) == ["Bea", "@ana"]   # Bea abrió la app el 3: la más reciente primero
+    bea, ana = df.iloc[0], df.iloc[1]
+    assert (ana["Restaurantes"], ana["Visitas"], ana["Reseñas"], ana["Amigos"], ana["Cuenta"], ana["Zona"]) == (3, 2, 1, 1, "Google", "sí")
+    assert (bea["Móvil"], bea["Cuenta"], bea["Amigos"], bea["Lista"]) == ("android + ios", "Email", 1, "—")
+    assert "x.es" not in df.to_csv()
+    assert m.fichas_usuarios({}).empty
+
+
 def test_seccion_desconocida_va_a_analisis(panel):
     at = panel("jefe@x.es", "<script>")
     assert not at.exception and "Bar Pepe" in _texto(at) and "<script>" not in _texto(at)

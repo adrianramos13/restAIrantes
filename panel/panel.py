@@ -133,13 +133,14 @@ def uso(r):
         v.rejilla("r4",
                   v.kpi("usuarios", v.num(u["total"]), "Usuarios",
                         f"{v.num(u['cuentas_email'])} con email ({v.num(u['sin_confirmar'])} sin confirmar); el resto, Google",
-                        *v.cambio(altas.values), serie=altas.values, destacada=True),
+                        *v.cambio(altas.values), serie=altas.values, destacada=True, enlace="?s=uso&d=usuarios"),
                   v.kpi("rayo", v.num(u["activos_7d"]), "Activos 7 días",
-                        "Guardan, deslizan o piden algo; quien solo mira no se registra", _pct(u["activos_7d"], u["total"])),
-                  v.kpi("reloj", v.num(u["activos_30d"]), "Activos 30 días", "Un mínimo, por lo mismo",
-                        _pct(u["activos_30d"], u["total"])),
+                        "Abren la app, guardan, deslizan o piden algo", _pct(u["activos_7d"], u["total"]),
+                        enlace="?s=uso&d=activos7"),
+                  v.kpi("reloj", v.num(u["activos_30d"]), "Activos 30 días", "Lo mismo, en el último mes",
+                        _pct(u["activos_30d"], u["total"]), enlace="?s=uso&d=activos30"),
                   v.kpi("pin", v.num(u["con_lista"]), "Con lista de Google Maps", "Lista ya procesada",
-                        _pct(u["con_lista"], u["total"]))),
+                        _pct(u["con_lista"], u["total"]), enlace="?s=uso&d=con_lista")),
         v.rejilla("r4",
                   v.kpi("check", v.num(n_visitas), "Visitas («He ido»)", "Todas las de todos los usuarios",
                         *v.cambio(por_visitas.values), serie=por_visitas.values),
@@ -194,6 +195,43 @@ def salud(r):
     ])
 
 
+def _desde(dias):
+    return m.pd.Timestamp.now(tz="Europe/Madrid").tz_localize(None) - m.pd.Timedelta(days=dias)
+
+
+# detalle de las tarjetas de «Usuarios y uso» (?s=uso&d=…): título, subtítulo y qué filas enseñar
+DETALLES = {
+    "usuarios": ("Usuarios", "Todas las personas que usan Usmea, la más activa primero", lambda df: df),
+    "activos7": ("Activos 7 días", "Han hecho algo en la última semana", lambda df: df[df["Última actividad"] >= _desde(7)]),
+    "activos30": ("Activos 30 días", "Han hecho algo en el último mes", lambda df: df[df["Última actividad"] >= _desde(30)]),
+    "con_lista": ("Con lista de Google Maps", "Su lista ya está procesada", lambda df: df[df["Lista"] == "lista"]),
+}
+
+
+def detalle_usuarios(r, clave):
+    """Resumen y tabla de personas (sin correos), ordenable y con buscador."""
+    df = DETALLES[clave][2](m.fichas_usuarios(r))
+    n = len(df)
+    st.html(v.rejilla("r4",
+                      v.kpi("usuarios", v.num(n), "Personas", "En esta lista", destacada=True),
+                      v.kpi("pin", v.num(int(df["Usuario"].str.startswith("@").sum())), "Con @usuario",
+                            "Pueden recibir solicitudes de amistad", _pct(int(df["Usuario"].str.startswith("@").sum()), n)),
+                      v.kpi("rayo", v.num(int((df["Móvil"] != "—").sum())), "Con notificaciones",
+                            "Han abierto la app y dado permiso", _pct(int((df["Móvil"] != "—").sum()), n)),
+                      v.kpi("check", v.num(int((df["Restaurantes"] > 0).sum())), "Con restaurantes en su lista",
+                            f"{v.num(int(df['Visitas'].sum()))} visitas y {v.num(int(df['Amigos'].sum()) // 2)} amistades entre ellos",
+                            _pct(int((df["Restaurantes"] > 0).sum()), n))))
+    fecha = st.column_config.DatetimeColumn
+    st.dataframe(df, hide_index=True, width="stretch", height=min(720, 40 + 35 * max(n, 1)), column_config={
+        "Alta": fecha(format="DD/MM/YYYY", help="Solo las cuentas con email guardan fecha de alta"),
+        "Última actividad": fecha(format="DD/MM/YYYY HH:mm", help="Abrir la app, guardar, visitar, deslizar o pedir un análisis"),
+        "Lista": st.column_config.TextColumn(help="Estado de su lista de Google Maps"),
+        "Amigos": st.column_config.NumberColumn(help="Amistades aceptadas"),
+        "Móvil": st.column_config.TextColumn(help="Con el que abre la app (si dio permiso de notificaciones)"),
+        "Zona": st.column_config.TextColumn(help="Si ha puesto «De dónde eres» (no se enseña cuál)"),
+    })
+
+
 def denuncias(filas):
     if not filas:
         return v.rejilla("", v.tarjeta("", "", '<div class="vacio"><b>Todo en orden</b>No hay denuncias sin revisar.</div>'))
@@ -217,6 +255,9 @@ TITULOS = {
 seccion = st.query_params.get("s", "analisis")
 if seccion not in TITULOS:
     seccion = "analisis"
+detalle = st.query_params.get("d") if seccion == "uso" else None
+if detalle not in DETALLES:
+    detalle = None
 
 lateral, principal = st.columns([1, 4.3], gap="medium")
 with lateral:
@@ -224,12 +265,17 @@ with lateral:
     st.button("Cerrar sesión", on_click=st.logout, key="salir")
 with principal:
     cab, boton = st.columns([5, 1], vertical_alignment="center")
-    cab.html(v.cabecera(*TITULOS[seccion]))
+    cab.html(v.cabecera(*DETALLES[detalle][:2], volver=("?s=uso", "Usuarios y uso")) if detalle
+             else v.cabecera(*TITULOS[seccion]))
     if boton.button("↻ Actualizar", key="actualizar", width="stretch"):
         _datos.clear()
         _top_guardados.clear()
         st.rerun()
     for error in datos["_errores"]:
         st.warning(f"No se ha podido leer {error}")
-    st.html(denuncias(pendientes) if seccion == "denuncias" else {"analisis": analisis, "uso": uso, "salud": salud}[seccion](datos))
+    if detalle:
+        detalle_usuarios(datos, detalle)
+    else:
+        st.html(denuncias(pendientes) if seccion == "denuncias"
+                else {"analisis": analisis, "uso": uso, "salud": salud}[seccion](datos))
     st.caption("Datos de hace como mucho 10 minutos · solo lectura")

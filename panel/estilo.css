@@ -86,6 +86,15 @@
   box-shadow: 0 18px 40px rgba(110, 20, 36, .35); }
 .kpi.destacada .ico { background: rgba(255, 255, 255, .16); box-shadow: none; }
 .kpi.destacada .pie { color: rgba(255, 255, 255, .65); }
+a.enlace { display: block; text-decoration: none; color: inherit; }
+a.enlace .kpi { cursor: pointer; }
+a.enlace:hover .kpi { box-shadow: 0 20px 44px rgba(80, 30, 20, .2), inset 0 1px 0 rgba(255, 255, 255, .75); }
+.kpi .ver { position: absolute; right: 20px; bottom: 16px; font-size: 11px; font-weight: 700; opacity: .55; }
+a.enlace:hover .ver { opacity: 1; }
+.cabecera a.volver { display: inline-block; font-size: 13px; font-weight: 700; color: var(--granate); text-decoration: none;
+  margin-bottom: 6px; }
+[data-testid="stDataFrame"] { border-radius: 22px; overflow: hidden; border: 1px solid var(--borde);
+  box-shadow: 0 14px 34px rgba(80, 30, 20, .13); margin-top: 18px; }
 
 .pastilla { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
 .pastilla.verde { background: rgba(31, 157, 107, .14); color: var(--verde); }
