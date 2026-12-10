@@ -1,0 +1,31 @@
+# Qué NO sube `eas build` (solo EAS lo lee; Git sigue con .gitignore). La app móvil solo necesita movil/: sin esto
+# subía todo el repo (imagenes/ son ~1,4 GB) y EAS lo rechazaba por pasar de 2 GB.
+# Con este archivo EAS ignora los .gitignore, así que aquí van también las reglas de movil/.gitignore.
+
+/*
+!/movil/
+
+# movil/.gitignore
+/movil/node_modules/
+/movil/.expo/
+/movil/dist/
+/movil/web-build/
+/movil/expo-env.d.ts
+/movil/.kotlin/
+/movil/ios/
+/movil/android/
+/movil/example
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+.env*.local
+*.tsbuildinfo
