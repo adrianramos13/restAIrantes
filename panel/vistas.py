@@ -6,6 +6,7 @@ from html import escape
 from math import pi
 
 GRANATE, ROSA, TINTA, VERDE, NARANJA, ROJO = "#9E2236", "#E8A1A8", "#2A1015", "#1F9D6B", "#F2994A", "#E5484D"
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 PALETA = ["#2BB3A3", "#E5677A", "#F2994A", "#7C5CE0", "#B4243A", "#5B5BD6", "#D6A33B", "#3E8ED0"]
 
 # Iconos de trazo (estilo Lucide, 24×24)
@@ -159,7 +160,7 @@ def barras_h(filas, unidad=""):
     out = []
     for i, (nombre, valor) in enumerate(filas):
         color = PALETA[i % len(PALETA)]
-        iniciales = "".join(p[0] for p in str(nombre).split()[:2]).upper() or "?"
+        iniciales = "".join(p[0] for p in str(nombre).lstrip("@").split()[:2]).upper() or "?"
         out.append(f'<div class="hfila"><span class="ini" style="background:{color}">{escape(iniciales)}</span>'
                    f'<span class="nom" title="{escape(str(nombre))}">{escape(str(nombre))}</span><span class="pista">'
                    f'<span style="width:{100 * valor / tope:.1f}%;background:{color}"></span></span>'
@@ -245,3 +246,71 @@ def denuncia(d):
     return (f'<div class="tarjeta denuncia"><div class="cab"><h3>Reseña denunciada</h3><span class="pastilla rojo">'
             f'ID visita {escape(str(d.get("ID visita") or "—"))}</span></div><div class="campos">{campos}</div>'
             f'{resena}{detalle}</div>')
+
+
+# ------------------------------------------------------------------ tabla de personas
+def fecha_corta(f):
+    return "—" if f is None or f != f else f"{f.day} {MESES[f.month - 1]} {f.year}"   # f != f: NaT
+
+
+def hace(f, ahora):
+    """«hace 5 min», «hace 3 h», «ayer», «hace 4 días» o la fecha; `f` y `ahora` sin zona (hora de Madrid)."""
+    if f is None or f != f:
+        return "—"
+    seg = (ahora - f).total_seconds()
+    if seg < 60:
+        return "ahora mismo"
+    if seg < 3600:
+        return f"hace {int(seg // 60)} min"
+    if seg < 86400:
+        return f"hace {int(seg // 3600)} h"
+    dias = int(seg // 86400)
+    return "ayer" if dias == 1 else (f"hace {dias} días" if dias < 30 else fecha_corta(f))
+
+
+_CUENTA = {"Email": "verde", "Email sin confirmar": "naranja", "Google": "neutra"}
+_LISTA = {"Procesada": "verde", "En cola": "naranja", "Analizándose": "naranja", "Error": "rojo", "Sin lista": "neutra"}
+
+
+_CIFRAS = ("Visitas", "Reseñas", "Amigos", "Swipes", "Zona")
+_ZONA = {True: "✓", False: '<span class="cero">—</span>'}
+
+
+def _movil(texto):
+    return "" if texto == "—" else f'<span class="pastilla neutra">{escape(texto)}</span>'
+
+
+def _cifra(n):
+    return f'<td class="cifra{" cero" if not n else ""}">{num(int(n))}</td>'
+
+
+def tabla_personas(df, ahora):
+    """Una fila por persona (las columnas de metricas.fichas_usuarios), con avatar, pastillas de color y la última
+    actividad en lenguaje natural. Sin correos: fichas_usuarios no los trae."""
+    if df.empty:
+        return '<div class="tarjeta"><div class="vacio"><b>Nadie por aquí</b>Prueba con otra búsqueda.</div></div>'
+    filas = []
+    for f in df.to_dict("records"):
+        nombre = f["Nombre"] or f["Usuario"]
+        alias = f["Usuario"] if f["Usuario"].startswith("@") else ""
+        color = PALETA[sum(map(ord, nombre)) % len(PALETA)]
+        visto = f["Última actividad"]
+        punto = ("" if visto != visto else
+                 "vivo" if (ahora - visto).total_seconds() < 86400 else "reciente" if (ahora - visto).days < 7 else "")
+        cuenta = "Sin confirmar" if f["Cuenta"] == "Email sin confirmar" else f["Cuenta"]
+        sitios = f' <small>{num(f["Restaurantes"])} sitios</small>' if f["Restaurantes"] else ""
+        movil = f["Móvil"].replace("ios", "iOS").replace("android", "Android")
+        filas.append(
+            f'<tr><td><div class="persona"><span class="avatar-p" style="background:{color}">{escape(nombre[0].upper())}</span>'
+            f'<div><b>{escape(nombre)}</b><small>{escape(alias)}</small></div></div></td>'
+            f'<td><span class="pastilla {_CUENTA.get(f["Cuenta"], "neutra")}">{escape(cuenta)}</span></td>'
+            f'<td class="suave">{escape(fecha_corta(f["Alta"]))}</td>'
+            f'<td><span class="punto {punto}"></span>{escape(hace(visto, ahora))}</td>'
+            f'<td><span class="pastilla {_LISTA.get(f["Lista"], "neutra")}">{escape(f["Lista"])}</span>{sitios}</td>'
+            + "".join(_cifra(f[c]) for c in ("Visitas", "Reseñas", "Amigos", "Swipes"))
+            + f'<td>{_movil(movil)}</td><td class="cifra">{_ZONA[f["Zona"] == "sí"]}</td></tr>')
+    cab = "".join(f'<th class="{"cifra" if c in _CIFRAS else ""}">{c}</th>'
+                  for c in ("Persona", "Cuenta", "Alta", "Última actividad", "Lista", "Visitas", "Reseñas", "Amigos",
+                            "Swipes", "Móvil", "Zona"))
+    return (f'<div class="tarjeta personas"><div class="tabla-caja alta"><table class="tabla"><thead><tr>{cab}</tr></thead>'
+            f'<tbody>{"".join(filas)}</tbody></table></div></div>')

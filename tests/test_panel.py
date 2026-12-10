@@ -164,18 +164,37 @@ def test_el_administrador_ve_las_cuatro_secciones_sin_correos(panel):
         assert "secreto@correo.es" not in texto and "otro@correo.es" not in texto
 
 
-def test_detalle_de_usuarios_sin_correos(panel):
-    for clave in ("usuarios", "activos30", "con_lista"):
+def test_cada_detalle_trae_informacion_distinta_y_sin_correos(panel):
+    esperado = {"usuarios": ["Con @usuario", "Sin confirmar el correo", "Persona", "Sin perfil"],
+                "actividad": ["Activos hoy", "Qué hacen", "Los más activos"],
+                "listas": ["Restaurantes por lista", "Tamaño de las listas", "Las listas más grandes"]}
+    for clave, textos in esperado.items():
         at = panel("jefe@x.es", "uso")
         at.query_params["d"] = clave
         at.run()
         assert not at.exception, clave
-        tabla = at.dataframe[0].value
-        assert list(tabla.columns)[:3] == ["Usuario", "Nombre", "Cuenta"]
-        assert "@" not in tabla.to_csv().replace("@ana", "") and "secreto@correo.es" not in _texto(at)
-        assert 'href="?s=uso"' in _texto(at)   # «← Usuarios y uso»
+        texto = _texto(at)
+        assert all(t in texto for t in textos), (clave, [t for t in textos if t not in texto])
+        assert "secreto@correo.es" not in texto and 'href="?s=uso"' in texto   # «← Usuarios y uso»
     at = panel("jefe@x.es", "uso")
-    assert 'href="?s=uso&amp;d=usuarios"' in _texto(at) and "Ver detalle" in _texto(at)
+    texto = _texto(at)
+    assert all(f'href="?s=uso&amp;d={d}' in texto for d in ("usuarios", "actividad&amp;p=7", "actividad&amp;p=30", "listas"))
+
+
+def test_actividad_y_listas():
+    ahora = datetime(2026, 12, 10, 12, tzinfo=timezone.utc)
+    r = {"perfiles": pd.DataFrame({"usuario": ["a@x.es", "b@x.es"], "nombre": ["Ana", "Bea"], "alias": ["ana", None]}),
+         "visitas": pd.DataFrame({"usuario": ["a@x.es"] * 3 + ["b@x.es"], "creado_en": ["2026-12-10T09:00:00Z"] * 2
+                                  + ["2026-11-01T09:00:00Z", "2026-12-09T09:00:00Z"]}),
+         "listas": pd.DataFrame({"id": [1, 2], "usuario": ["a@x.es", "b@x.es"], "estado": ["lista", "pendiente"],
+                                 "actualizado_en": ["2026-10-01T09:00:00Z"] * 2}),
+         "en_listas": pd.DataFrame({"lista_id": [1] * 12, "restaurante_id": range(12)})}
+    a = m.actividad(r, 7, ahora)
+    assert list(a["por_dia"].values[-2:]) == [1, 1] and a["personas"] == 2 and a["top"][0] == ("@ana", 2)
+    assert dict(a["acciones"])["Visitas («He ido»)"] == 3
+    li = m.listas_resumen(r)
+    assert dict(li["estados"]) == {"Procesada": 1, "En cola": 1, "Analizándose": 0, "Error": 0, "Sin lista": 0}
+    assert li["tramos"]["11-50"] == 1 and li["mayor"] == 12 and li["top"] == [("@ana", 12)]
 
 
 def test_fichas_usuarios_cuentan_por_persona_sin_correos():
@@ -195,7 +214,7 @@ def test_fichas_usuarios_cuentan_por_persona_sin_correos():
     assert list(df["Usuario"]) == ["Bea", "@ana"]   # Bea abrió la app el 3: la más reciente primero
     bea, ana = df.iloc[0], df.iloc[1]
     assert (ana["Restaurantes"], ana["Visitas"], ana["Reseñas"], ana["Amigos"], ana["Cuenta"], ana["Zona"]) == (3, 2, 1, 1, "Google", "sí")
-    assert (bea["Móvil"], bea["Cuenta"], bea["Amigos"], bea["Lista"]) == ("android + ios", "Email", 1, "—")
+    assert (bea["Móvil"], bea["Cuenta"], bea["Amigos"], bea["Lista"]) == ("android + ios", "Email", 1, "Sin lista")
     assert "x.es" not in df.to_csv()
     assert m.fichas_usuarios({}).empty
 

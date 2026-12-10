@@ -151,3 +151,26 @@ a.enlace:hover .ver { opacity: 1; }
 .st-key-actualizar button:hover { background: #3A1A20; color: #fff; }
 .st-key-salir button { background: transparent; border: none; color: rgba(42, 16, 21, .55); font-size: 13px; }
 [data-testid="stAlert"] { border-radius: 18px; backdrop-filter: blur(12px); }
+
+/* ---------- detalle de personas ---------- */
+.personas { padding: 14px 16px; margin-top: 18px; }
+.tabla-caja.alta { max-height: 720px; }
+.persona { display: flex; align-items: center; gap: 12px; }
+.persona b { display: block; font-size: 13.5px; }
+.persona small { font-size: 11.5px; color: var(--suave); }
+.avatar-p { width: 34px; height: 34px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 14px; display: grid;
+  place-items: center; flex: none; }
+.tabla td.cifra, .tabla th.cifra { text-align: center; }
+.tabla td.cifra { font-weight: 700; }
+.tabla .cero { opacity: .3; }
+.tabla td.suave { color: var(--suave); }
+.tabla td small { color: var(--suave); font-size: 11.5px; margin-left: 6px; }
+.pastilla.naranja { background: rgba(242, 153, 74, .18); color: #B8621B; }
+.punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: rgba(42, 16, 21, .2); }
+.punto.vivo { background: var(--verde); box-shadow: 0 0 0 4px rgba(31, 157, 107, .15); }
+.punto.reciente { background: var(--naranja); }
+.st-key-buscar input { border-radius: 999px; background: rgba(255, 250, 246, .7); border: 1px solid var(--borde); }
+.periodos { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, .55); }
+.periodos a.periodo { font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; color: var(--suave);
+  text-decoration: none; }
+.periodos a.activo { background: #1C1012; color: #fff; }

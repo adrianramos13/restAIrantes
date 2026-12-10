@@ -283,6 +283,10 @@ def _por_usuario(df, columna="usuario"):
     return df[columna].str.lower().value_counts()
 
 
+ESTADOS_LISTA = {"lista": "Procesada", "pendiente": "En cola", "procesando": "Analizándose", "error": "Error",
+                 "sin_lista": "Sin lista"}
+
+
 def fichas_usuarios(r):
     """Una fila por persona para el detalle «Usuarios» del panel, SIN su correo (solo sirve para cruzar tablas):
     quién es (@alias o nombre), tipo de cuenta, alta, última actividad, lista, visitas, reseñas, amigos, swipes y
@@ -319,15 +323,87 @@ def fichas_usuarios(r):
             "Cuenta": "Google" if a is None else ("Email" if a.get("confirmado") else "Email sin confirmar"),
             "Alta": madrid(_fechas([a.get("creado")])[0]) if a else pd.NaT,
             "Última actividad": madrid(ultima.get(u)),
-            "Lista": li.get("estado") or "—",
+            "Lista": ESTADOS_LISTA.get(li.get("estado"), "Sin lista"),
             "Restaurantes": int(por_lista.get(li.get("id"), 0)),
             "Visitas": int(cuentas["visitas"].get(u, 0)),
             "Reseñas": int(con_resena.get(u, 0)),
             "Amigos": int(amigos.get(u, 0)),
             "Swipes": int(cuentas["deslizados"].get(u, 0)),
             "Móvil": movil.get(u, "—"),
-            "Zona": "sí" if p.get("zona") else "no",
+            "Zona": "sí" if isinstance(p.get("zona"), str) and p.get("zona").strip() else "no",   # NaN no cuenta
         })
     df = pd.DataFrame(filas, columns=["Usuario", "Nombre", "Cuenta", "Alta", "Última actividad", "Lista", "Restaurantes",
                                       "Visitas", "Reseñas", "Amigos", "Swipes", "Móvil", "Zona"])
     return df.sort_values("Última actividad", ascending=False, na_position="last").reset_index(drop=True)
+
+
+def _etiquetas(r):
+    """{correo: "@alias" o nombre}: cómo se nombra a cada persona en el panel (nunca por su correo)."""
+    perfiles = r.get("perfiles")
+    if _vacio(perfiles):
+        return {}
+    nombres = perfiles["nombre"] if "nombre" in perfiles else pd.Series(None, index=perfiles.index)
+    return {u.lower(): (f"@{a}" if isinstance(a, str) and a else (n if isinstance(n, str) and n else "Sin perfil"))
+            for u, a, n in zip(perfiles["usuario"], perfiles["alias"], nombres)}
+
+
+# (tabla, columna de fecha, cómo se llama la acción en el panel)
+ACCIONES = [("visitas", "creado_en", "Visitas («He ido»)"), ("deslizados", "creado_en", "Swipes"),
+            ("eatlist", "creado_en", "A la eatlist"), ("solicitudes", "creado_en", "Análisis pedidos"),
+            ("listas", "actualizado_en", "Listas nuevas")]
+
+
+def actividad(r, dias=DIAS_RECIENTES, ahora=None):
+    """Lo que pasa en la app en los últimos `dias`: personas activas por día, cuántas veces se hace cada cosa y
+    quién hace más (por @alias o nombre)."""
+    ahora = pd.Timestamp(ahora or _ahora())
+    desde = ahora - pd.Timedelta(days=dias)
+    _, act = _actividad(r)
+    act = act[act["f"] >= desde]
+    hoy = ahora.tz_convert("UTC").normalize()
+    eje = pd.date_range(hoy - pd.Timedelta(days=dias - 1), hoy, freq="D")
+    cada_dia = act.assign(d=act["f"].dt.normalize()).groupby("d")["u"].nunique() if len(act) else {}
+    acciones = []
+    for tabla, columna, nombre in ACCIONES:
+        df = r.get(tabla)
+        acciones.append((nombre, 0 if _vacio(df) else int((_fechas(df[columna]) >= desde).sum())))
+    etiquetas = _etiquetas(r)
+    return {
+        "por_dia": pd.Series([int(cada_dia.get(d, 0)) for d in eje], index=eje.date, name="personas"),
+        "acciones": sorted(acciones, key=lambda a: -a[1]),
+        "top": [(etiquetas.get(u, "Sin perfil"), int(n)) for u, n in act["u"].value_counts().head(8).items()],
+        "personas": int(act["u"].nunique()),
+        "eventos": len(act),
+    }
+
+
+TRAMOS_LISTA = ["1-10", "11-50", "51-100", "101-300", "Más de 300"]
+
+
+def listas_resumen(r):
+    """Las listas de Google Maps: en qué estado están (con quien aún no tiene ninguna), cuántos restaurantes
+    tienen las procesadas y las más grandes."""
+    conocidos, _ = _actividad(r)
+    listas, en_listas = r.get("listas"), r.get("en_listas")
+    estados = dict.fromkeys(ESTADOS_LISTA.values(), 0)
+    con_lista, tamanos, top = set(), pd.Series(dtype="int64"), []
+    if not _vacio(listas):
+        for e in listas["estado"]:
+            estados[ESTADOS_LISTA.get(e, "Sin lista")] += 1
+        con_lista = set(listas["usuario"].str.lower())
+        if not _vacio(en_listas) and "lista_id" in en_listas:
+            por_lista = en_listas["lista_id"].value_counts()
+            hechas = listas[listas["estado"] == "lista"]
+            tamanos = pd.Series([int(por_lista.get(i, 0)) for i in hechas["id"]], index=hechas["usuario"].str.lower())
+            etiquetas = _etiquetas(r)
+            top = [(etiquetas.get(u, "Sin perfil"), int(n)) for u, n in tamanos.sort_values(ascending=False).head(8).items()]
+    estados["Sin lista"] += len(conocidos - con_lista)
+    tramos = pd.cut(tamanos[tamanos > 0], bins=[0, 10, 50, 100, 300, 10 ** 9], labels=TRAMOS_LISTA)
+    return {
+        "estados": list(estados.items()),
+        "tramos": tramos.value_counts().reindex(TRAMOS_LISTA, fill_value=0),
+        "media": round(float(tamanos.mean()), 1) if len(tamanos) else 0.0,
+        "mayor": int(tamanos.max()) if len(tamanos) else 0,
+        "vacias": int((tamanos == 0).sum()),
+        "top": top,
+    }
