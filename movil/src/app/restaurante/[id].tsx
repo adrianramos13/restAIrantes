@@ -378,7 +378,7 @@ export default function FichaRestaurante() {
       <Pantalla margen={MARGEN} fondo={fondo}>
         <TituloVentana titulo={f.nombre} alCerrar={cerrar} extra={(
           <Pressable accessibilityRole="button" accessibilityLabel="Compartir" hitSlop={12} style={{ paddingTop: 8 }}
-            onPress={() => compartirRestaurante(f.id, f.nombre, f.lat, f.lon)}>
+            onPress={() => compartirRestaurante(f.id, f.nombre)}>
             <Icono nombre="share" tam={18} color={c.texto} />
           </Pressable>
         )} />

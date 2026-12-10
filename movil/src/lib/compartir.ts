@@ -16,11 +16,7 @@ export function compartirPerfil(alias: string): Promise<unknown> {
   return Share.share({ message: `¡Añádeme en Usmea! Soy @${alias}: ${enlace('persona', alias)}` });
 }
 
-export function compartirRestaurante(id: number, nombre: string, lat: number | null, lon: number | null): Promise<unknown> {
-  // la ficha en la app y, para quien no la tenga, el sitio en Google Maps
-  const mapa = lat !== null && lon !== null
-    ? `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${nombre} Madrid`)}`;
-  return Share.share({ message: `¿Vamos a ${nombre}? Míralo en Usmea: ${enlace('restaurante', id)}
-En Google Maps: ${mapa}` });
+export function compartirRestaurante(id: number, nombre: string): Promise<unknown> {
+  // solo la ficha: el enlace con coordenadas no caía en el sitio exacto; desde la ficha está el botón de Google Maps
+  return Share.share({ message: `¿Vamos a ${nombre}? Míralo en Usmea: ${enlace('restaurante', id)}` });
 }
