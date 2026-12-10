@@ -426,3 +426,34 @@ def test_mismo_gusto_con_pocos_y_sin_comidas():
     primeros, mas = mismo_gusto([_amigo("b", None, "Álvaro"), _amigo("a", None, "Bea")], {})
     assert [p["usuario"] for p in primeros] == ["b", "a"] and mas == 0   # por nombre, sin tildes
     assert mismo_gusto([], {"a": 3}) == ([], 0)
+
+
+# ---- Cocinas de verdad y candidatos de «Todos los restaurantes» ----
+from logica import COCINAS, cocina_canonica, mas_cercanos, sitio_de_comer  # noqa: E402
+
+
+@pytest.mark.parametrize("texto,cocina", [
+    ("Americana", "Americana"), ("Hamburguesería", "Americana"), ("Restaurante tex-mex", "Mexicana"),
+    ("Pizza para llevar", "Italiana"), ("Restaurante de sushi", "Japonesa"), ("中餐馆", "Asiática (otras)"),
+    ("Latinoamericana", "Latinoamericana"), ("Tienda de kebabs", "Oriente Medio"), ("Marisquería", "Pescados y mariscos"),
+    ("Restaurante de alta cocina", "Fusión y de autor"), ("Churrería", "Repostería y cafetería"),
+    ("Abogado", None), ("Academia de baile", None), ("Agencia inmobiliaria", None), ("Bar", None),
+    ("Tienda de tartas", None), ("Restaurante", None), (None, None)])
+def test_cocina_canonica(texto, cocina):
+    assert cocina_canonica(texto) == cocina
+    assert cocina is None or cocina in COCINAS
+
+
+@pytest.mark.parametrize("texto,es", [("Bar de tapas", True), ("Restaurante", True), ("Pub irlandés", True),
+                                      ("Bocatería", True), ("Pollos", True), ("餐馆", True), (None, True), ("Abogado", False),
+                                      ("Barbería", False), ("Cibercafé", False), ("Tienda de vinos", False),
+                                      ("Pico de montaña", False), ("Discoteca", False)])
+def test_sitio_de_comer(texto, es):
+    assert sitio_de_comer(texto) is es
+
+
+def test_mas_cercanos_ordena_por_distancia_y_andando_descarta_los_imposibles():
+    df = pd.DataFrame({"ID": [1, 2, 3, 4], "Latitud": [40.50, 40.4205, 40.43, None],
+                       "Longitud": [-3.70, -3.70, -3.70, -3.70]})
+    assert mas_cercanos(df, 40.42, -3.70, "En coche", 25) == [2, 3, 1]
+    assert mas_cercanos(df, 40.42, -3.70, "A pie", 10) == [2]   # 1,1 km andando son más de 10 min

@@ -15,13 +15,14 @@ import unicodedata
 import urllib.parse
 import uuid
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
 import pandas as pd
 import requests
 
-from logica import COL_ANADIDO, METROS_POR_GRADO, localidad_por_vecinos
+from logica import COL_ANADIDO, COL_CATEGORIA, METROS_POR_GRADO, cocina_canonica, localidad_por_vecinos, sitio_de_comer
 
 BUCKET_FOTOS = "fotos"
 FOTOS_PORTADA_MIN = 5   # con menos fotos propias, la cinta de la portada usa las predeterminadas
@@ -76,7 +77,8 @@ def filas_a_dataframes(filas):
     registros, platos = [], []
     for f in sorted(filas, key=lambda f: f["posicion"]):
         r = f["restaurantes"]
-        registros.append({**(r.get("datos") or {}), "ID": r["id"], "Imagen archivo": r.get("imagen"),
+        d = r.get("datos") or {}
+        registros.append({**d, COL_CATEGORIA: cocina_canonica(d.get(COL_CATEGORIA)), "ID": r["id"], "Imagen archivo": r.get("imagen"),
                           **({COL_ANADIDO: f["anadido_en"]} if "anadido_en" in f else {})})
         for p in r.get("platos") or []:
             platos.append({"ID_Restaurante": r["id"], "Plato": p.get("Plato"), "Sentimiento": p.get("Sentimiento")})
@@ -1059,6 +1061,18 @@ class Supabase:
                 break
         return filas
 
+    def _todo_en_paralelo(self, tabla, params, hilos=8):
+        """GET de todas las filas, `hilos` páginas de 1000 a la vez (`params` con un "order" estable)."""
+        filas, desde = [], 0
+        with ThreadPoolExecutor(hilos) as grupo:
+            while True:
+                paginas = list(grupo.map(lambda o: self._rest("GET", tabla, params={**params, "limit": 1000, "offset": o}),
+                                         range(desde, desde + hilos * 1000, 1000)))
+                filas += [f for p in paginas for f in p]
+                if any(len(p) < 1000 for p in paginas):
+                    return filas
+                desde += hilos * 1000
+
     def guardar_lugares(self, filas, tamano=1000):
         """Crea o actualiza lugares por id. Todas las filas de una llamada con las mismas columnas."""
         for lote in _lotes(filas, tamano):
@@ -1127,7 +1141,25 @@ class Supabase:
         filas = self._paginado("restaurantes", {   # de 1000 en 1000: más por petición, Supabase no da
             "select": "id,datos,platos,imagen", "order": "id",
             "and": f"(lat.gte.{a:.6f},lat.lte.{b:.6f},lon.gte.{c:.6f},lon.lte.{d:.6f})"}, limite)
+        filas = [f for f in filas if sitio_de_comer((f.get("datos") or {}).get(COL_CATEGORIA))]   # fuera abogados…
         return filas_a_dataframes([{"posicion": i, "restaurantes": f} for i, f in enumerate(filas)])
+
+    def candidatos_cerca(self, lat, lon, radio_km):
+        """Todos los sitios de comer del catálogo dentro del cuadrado, solo con lo que hace falta para filtrar por
+        cocina y precio y ordenar por distancia (sin reseñas ni platos: con 25 min en coche son ~20.000)."""
+        a, b, c, d = caja_alrededor(lat, lon, radio_km)
+        filtro = {"select": 'id,lat,lon,cocina,c2:datos->>"Categoría 2ª (Jev)",v1:datos->>"% votos categoría (Jev)",'
+                            'v2:datos->>"% votos 2ª (Jev)",tipo:datos->>"Tipo de cocina",precio:datos->>"Rango de precios"',
+                  "order": "id", "and": f"(lat.gte.{a:.6f},lat.lte.{b:.6f},lon.gte.{c:.6f},lon.lte.{d:.6f})"}
+        filas = self._todo_en_paralelo("restaurantes", filtro)
+        df = pd.DataFrame([{
+            "ID": f["id"], "Latitud": f["lat"], "Longitud": f["lon"], COL_CATEGORIA: cocina_canonica(f["cocina"]),
+            "Categoría 2ª (Jev)": f["c2"], "% votos categoría (Jev)": pd.to_numeric(f["v1"], errors="coerce"),
+            "% votos 2ª (Jev)": pd.to_numeric(f["v2"], errors="coerce"), "Tipo de cocina": f["tipo"],
+            "Rango de precios": f["precio"]} for f in filas if sitio_de_comer(f["cocina"])],
+            columns=["ID", "Latitud", "Longitud", COL_CATEGORIA, "Categoría 2ª (Jev)", "% votos categoría (Jev)",
+                     "% votos 2ª (Jev)", "Tipo de cocina", "Rango de precios"])
+        return df
 
     def fotos_predeterminadas(self, cuantas):
         """Fotos de la cinta para quien aún no tiene FOTOS_PORTADA_MIN propias: las primeras del catálogo
@@ -1138,15 +1170,9 @@ class Supabase:
 
     def cocinas_del_catalogo(self):
         """(cocinas distintas, nº de restaurantes) de todo el catálogo, sin bajarse sus datos."""
-        cocinas, total, desde = set(), 0, 0
-        while True:   # PostgREST devuelve como mucho 1000 filas por petición
-            lote = self._rest("GET", "restaurantes", params={"select": "cocina", "order": "id.asc",
-                                                             "limit": 1000, "offset": desde})
-            cocinas.update(f["cocina"] for f in lote if f.get("cocina"))
-            total += len(lote)
-            if len(lote) < 1000:
-                return sorted(cocinas), total
-            desde += 1000
+        filas = self._todo_en_paralelo("restaurantes", {"select": "cocina", "order": "id.asc"})
+        # solo cocinas de verdad: sin "Abogado", "Bar"... (logica.cocina_canonica)
+        return sorted({c for c in map(cocina_canonica, {f.get("cocina") for f in filas}) if c}), len(filas)
 
     def tamano(self):
         """{qué: bytes} de la base de datos, cada tabla y las fotos."""

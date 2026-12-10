@@ -15,6 +15,7 @@ import logging
 import random
 import re
 import sys
+import time
 from datetime import date
 from pathlib import Path as Ruta
 from typing import Annotated, Literal
@@ -37,8 +38,8 @@ import social  # noqa: E402
 import tarjetas  # noqa: E402
 from cuentas import ErrorCuenta  # noqa: E402
 from logica import (COL_ANADIDO, COL_CATEGORIA, ORDEN_NOMBRE, ORDEN_PUNTUACION, ORDEN_RECIENTES,  # noqa: E402
-                    ORDEN_RESENAS, PRESUPUESTO_SIN_LIMITE, estadisticas_lista, filtrar_lista,
-                    filtrar_y_puntuar, ordenar_resultados, radio_busqueda_km, resumen_mencion_plato, sugerencia_plato,
+                    ORDEN_RESENAS, PRESUPUESTO_SIN_LIMITE, cumplen_filtros, estadisticas_lista, filtrar_lista,
+                    filtrar_y_puntuar, mas_cercanos, ordenar_resultados, radio_busqueda_km, resumen_mencion_plato, sugerencia_plato,
                     tiene_categorias_jev)
 from servicios import geocodificar_direccion, obtener_minutos_a_pie, obtener_minutos_coche  # noqa: E402
 
@@ -153,11 +154,30 @@ def cocinas_disponibles(maestro):
     return sorted(str(c) for c in maestro["Tipo de cocina"].dropna().unique()) if "Tipo de cocina" in maestro else []
 
 
+_MEMORIA = {}          # clave -> (caduca, valor); una sola instancia de la API (como los límites)
+SEG_COCINAS = 3600     # las cocinas del catálogo apenas cambian (recorrerlo son ~24 páginas)
+SEG_ZONA = 600         # misma zona y tiempo: cambiar cocina o precio no vuelve a bajar los ~20.000 sitios
+MAX_EN_MEMORIA = 30
+
+
+def _en_memoria(clave, segundos, calcular):
+    ahora = time.monotonic()
+    guardado = _MEMORIA.get(clave)
+    if guardado and guardado[0] > ahora:
+        return guardado[1]
+    valor = calcular()
+    if len(_MEMORIA) >= MAX_EN_MEMORIA:   # fuera los caducados y, si no basta, el más antiguo
+        for k in [k for k, (hasta, _) in _MEMORIA.items() if hasta <= ahora] or [min(_MEMORIA, key=lambda k: _MEMORIA[k][0])]:
+            _MEMORIA.pop(k, None)
+    _MEMORIA[clave] = (ahora + segundos, valor)
+    return valor
+
+
 @app.get("/cocinas")
 def cocinas(fuente: Literal["lista", "todos"] = "lista", u=Depends(usuario_actual), bd=Depends(obtener_bd)):
     """Las cocinas para el desplegable y cuántos sitios hay (la portada: «… · N sitios»)."""
     if fuente == "todos":
-        cocinas_todos, total = bd.cocinas_del_catalogo()
+        cocinas_todos, total = _en_memoria(("cocinas",), SEG_COCINAS, bd.cocinas_del_catalogo)
         return {"cocinas": cocinas_todos, "total": total}
     maestro = mi_lista(bd, u["correo"])[0]
     if maestro.empty:
@@ -188,9 +208,21 @@ class Busqueda(BaseModel):
 @app.post("/buscar", dependencies=[Depends(limite("buscar", 20, 60))])
 def buscar(b: Busqueda, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
     """Comer hoy: los que cumplen TODO lo pedido (nunca se rellena con otros), del mejor al peor."""
+    r = {"presupuesto_min": b.presupuesto_min,
+         "presupuesto_max": None if b.presupuesto_max >= PRESUPUESTO_SIN_LIMITE else b.presupuesto_max,
+         "cocina": b.cocina.strip(), "tiempo_maximo_min": b.minutos, "plato_deseado": b.plato.strip()}
     if b.fuente == "todos":
-        maestro, df_platos = bd.restaurantes_cerca(round(b.lat, 3), round(b.lon, 3),
-                                                   radio_busqueda_km(b.transporte, b.minutos))
+        # Cocina y precio antes que los tiempos: OSRM/ORS solo para los más cercanos que ya los cumplen.
+        ligeros = _en_memoria(("zona", round(b.lat, 3), round(b.lon, 3), b.transporte, b.minutos), SEG_ZONA,
+                              lambda: bd.candidatos_cerca(round(b.lat, 3), round(b.lon, 3),
+                                                          radio_busqueda_km(b.transporte, b.minutos)))
+        if ligeros.empty:
+            return {"resultados": [], "aviso": None, "vacio": True}
+        ligeros = cumplen_filtros(ligeros, None, {**r, "plato_deseado": ""}, True)
+        ids = mas_cercanos(ligeros, b.lat, b.lon, b.transporte, b.minutos)
+        if not ids:
+            return {"resultados": [], "aviso": None, "vacio": False}
+        maestro, df_platos = bd.restaurantes_por_ids(ids)
     else:
         maestro, df_platos, _ = mi_lista(bd, u["correo"])
     if maestro.empty:
@@ -203,9 +235,6 @@ def buscar(b: Busqueda, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
             aviso = "El tiempo a pie se estima en línea recta, no por calles reales."
     else:
         minutos = obtener_minutos_coche((b.lat, b.lon), maestro)
-    r = {"presupuesto_min": b.presupuesto_min,
-         "presupuesto_max": None if b.presupuesto_max >= PRESUPUESTO_SIN_LIMITE else b.presupuesto_max,
-         "cocina": b.cocina.strip(), "tiempo_maximo_min": b.minutos, "plato_deseado": b.plato.strip()}
     df = filtrar_y_puntuar(maestro, df_platos, r, minutos)
     if df.empty:   # sin ninguno que cumpla, filtrar_y_puntuar no añade la columna Score
         return {"resultados": [], "aviso": aviso, "vacio": False}

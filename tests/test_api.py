@@ -106,6 +106,10 @@ class BDFalsa:
         from datos import filas_a_dataframes
         return filas_a_dataframes([{"posicion": n, "restaurantes": CATALOGO[i]} for n, i in enumerate(ids) if i in CATALOGO])
 
+    def candidatos_cerca(self, lat, lon, radio_km):
+        self.zonas_pedidas = getattr(self, "zonas_pedidas", 0) + 1
+        return self.restaurantes_por_ids(CATALOGO)[0]
+
     def relaciones_de(self, usuario):
         nombres = {OTRA: "Otra", TERCERA: "Tercera Persona"}
         return [{"usuario": o, "nombre": nombres[o], "alias": nombres[o].split()[0].lower(), "foto": None,
@@ -231,6 +235,16 @@ def test_buscar_solo_los_que_cumplen_todo(cliente):
     assert r["resultados"][0]["minutos"] == 10 and r["resultados"][0]["foto"] == "https://fotos.ejemplo/restaurantes/1.jpg"
     r = cliente.post("/buscar", json={"lat": 40.42, "lon": -3.70, "minutos": 60, "cocina": "Japonesa"}).json()
     assert [x["nombre"] for x in r["resultados"]] == ["Sushi Ya"]
+
+
+def test_buscar_en_todos_filtra_cocina_antes_de_medir_y_recuerda_la_zona(cliente):
+    principal._MEMORIA.clear()
+    pedir = {"lat": 40.42, "lon": -3.70, "minutos": 60, "fuente": "todos"}
+    r = cliente.post("/buscar", json={**pedir, "cocina": "Japonesa"}).json()
+    assert [x["nombre"] for x in r["resultados"]] == ["Sushi Ya"] and r["resultados"][0]["minutos"] == 10   # solo él se mide
+    r = cliente.post("/buscar", json={**pedir, "cocina": "Americana"}).json()
+    assert r == {"resultados": [], "aviso": None, "vacio": False}
+    assert cliente.bd.zonas_pedidas == 1   # misma zona y tiempo: no se vuelve a bajar
 
 
 def test_buscar_valida_lo_que_llega(cliente):

@@ -256,6 +256,20 @@ def estadisticas_lista(maestro, num_cocinas=6):
     }
 
 
+def cumplen_filtros(df, df_platos, r, con_jev):
+    """Las filas que cumplen lo que no depende del tiempo (cocina, precio y plato). Estrictos: si no hay, no se
+    rellena con otros."""
+    if df.empty:
+        return df
+    if r["cocina"]:   # cocina principal o segunda con peso; fuera los de otra cocina y los no clasificados
+        df = df[df.apply(lambda f: puntuacion_cocina(f, r["cocina"], con_jev) >= SCORE_COCINA_SECUNDARIA,
+                         axis=1).astype(bool)]
+    df = df[df["Rango de precios"].apply(encaja_precio, args=(r["presupuesto_min"], r["presupuesto_max"])).astype(bool)]
+    if r["plato_deseado"] and not df.empty:
+        df = df[df["ID"].apply(lambda i: puntuacion_plato(i, r["plato_deseado"], df_platos) > 0).astype(bool)]
+    return df
+
+
 def filtrar_y_puntuar(maestro, df_platos, r, minutos):
     """`minutos`: tiempo hasta cada restaurante (misma posición que `maestro`, None si no se
     sabe), calculado por servicios.obtener_minutos_*. Devuelve solo los que cumplen todo lo
@@ -264,19 +278,7 @@ def filtrar_y_puntuar(maestro, df_platos, r, minutos):
     df["Tiempo desplazamiento (min)"] = minutos
 
     df = df[df["Tiempo desplazamiento (min)"].notna() & (df["Tiempo desplazamiento (min)"] <= r["tiempo_maximo_min"])]
-    if df.empty:
-        return df
-
-    # Filtros estrictos: solo pasan los que cumplen lo pedido; si no hay, no se rellena con otros.
-    con_jev_filtro = tiene_categorias_jev(maestro)
-    if r["cocina"]:
-        # Exige cocina principal o segunda con peso; descarta los de otra cocina y los no clasificados.
-        df = df[df.apply(lambda f: puntuacion_cocina(f, r["cocina"], con_jev_filtro) >= SCORE_COCINA_SECUNDARIA, axis=1)]
-
-    df = df[df["Rango de precios"].apply(encaja_precio, args=(r["presupuesto_min"], r["presupuesto_max"]))]
-
-    if r["plato_deseado"]:
-        df = df[df["ID"].apply(lambda i: puntuacion_plato(i, r["plato_deseado"], df_platos) > 0)]
+    df = cumplen_filtros(df, df_platos, r, tiene_categorias_jev(maestro))
     if df.empty:
         return df
 
@@ -314,6 +316,78 @@ def filtrar_y_puntuar(maestro, df_platos, r, minutos):
 def radio_busqueda_km(modo_transporte, minutos):
     """Hasta dónde se puede llegar en ese tiempo, con margen: en coche ~1 km por minuto y andando ~0,1."""
     return max(1.0, minutos * (1.0 if modo_transporte == "En coche" else 0.1) * 1.3)
+
+
+# Cuántos restaurantes (los más cercanos en línea recta que cumplen cocina y precio) se miden con OSRM/ORS:
+# cada 100 son ~1,5 s en coche y cada 50 ~3 s andando; con más, el móvil se cansa de esperar.
+# ponytail: con 25 min en coche hay ~20.000 sitios en el radio; si quedan fuera mejores más lejanos, subirlo.
+MAX_CANDIDATOS = {"En coche": 300, "A pie": 150}
+KMH_ANDANDO_MAX = 6   # nadie llega andando más lejos que esto en línea recta: los demás ni se miden
+
+
+def mas_cercanos(df, lat, lon, modo_transporte, minutos):
+    """IDs de los MAX_CANDIDATOS de `df` (con Latitud/Longitud) más cerca de (lat, lon) en línea recta."""
+    con_sitio = df.dropna(subset=["Latitud", "Longitud"])
+    la, lo = con_sitio["Latitud"].astype(float).map(math.radians), con_sitio["Longitud"].astype(float).map(math.radians)
+    a = ((la - math.radians(lat)) / 2).map(math.sin) ** 2 + \
+        math.cos(math.radians(lat)) * la.map(math.cos) * ((lo - math.radians(lon)) / 2).map(math.sin) ** 2
+    km = 2 * 6371.0 * a.map(math.sqrt).map(math.asin)
+    if modo_transporte != "En coche":
+        km = km[km / KMH_ANDANDO_MAX * 60 <= minutos]
+    return [int(i) for i in con_sitio.loc[km.sort_values(kind="stable").index, "ID"].head(MAX_CANDIDATOS[modo_transporte])]
+
+
+# Las cocinas que puede dar Jev (ETIQUETAS_CATEGORIA de clasificar_restaurantes_jev.py, sin tocar su HUELLA).
+COCINAS = ("Española", "Tapas y raciones", "Arroces y mediterránea", "Carnes y parrilla", "Pescados y mariscos",
+           "Italiana", "Japonesa", "Asiática (otras)", "Mexicana", "Latinoamericana", "Oriente Medio", "Americana",
+           "Europea (otras)", "Vegetariana y vegana", "Repostería y cafetería", "Fusión y de autor")
+# Cuando Jev no pudo clasificar un sitio, se guardó la categoría de Google tal cual ("Hamburguesería", "Abogado"...).
+# Se traduce a una de COCINAS por raíces (sin tildes, en orden: gana la primera); lo que no es una cocina, a None.
+_NO_ES_RESTAURANTE = re.compile(r"tienda|mayorista|fabrica|envase|impresora|tostadero|mercado|comercio|supermercado")
+_RAICES_COCINA = (
+    ("Fusión y de autor", ("fusion", "autor", "alta cocina", "eclectica")),
+    ("Japonesa", ("japon", "sushi", "ramen", "izakaya")),
+    ("Asiática (otras)", ("asiat", "chin", "中餐", "亚洲", "tailand", "vietnam", "corea", "india", "indio", "cha chaan")),
+    ("Mexicana", ("mexic", "tex-mex")),
+    ("Latinoamericana", ("latino", "peru", "argentin", "venezol", "colombi", "ecuator", "paraguay", "brasil", "cuban")),
+    ("Oriente Medio", ("oriente", "turc", "liban", "grieg", "kebab", "halal", "arabe", "shawarma")),
+    ("Italiana", ("italia", "pizz", "pasta")),
+    ("Americana", ("american", "hamburgues", "diner", "pancake")),
+    ("Pescados y mariscos", ("marisc", "marisq", "pescad")),
+    ("Carnes y parrilla", ("parrilla", "brasa", "carnes", "asador")),
+    ("Arroces y mediterránea", ("arroc", "mediterr")),
+    ("Vegetariana y vegana", ("vegetar", "vegan")),
+    ("Repostería y cafetería", ("reposter", "cafeteria", "pasteler", "panader", "brunch", "desayun", "churrer",
+                                "helader", "postre", "bufe de dulces", "puesto de cafe")),
+    ("Tapas y raciones", ("tapas", "raciones", "taberna", "gastrobar")),
+    ("Española", ("espanol", "castellan", "gallego", "cantabr", "asturian", "vasc", "andaluz", "jamoner")),
+    ("Europea (otras)", ("europe", "frances", "portugues", "aleman", "britan")),
+)
+# Sitios de comer o beber sin cocina concreta ("Bar", "Restaurante"): salen con «Cualquiera», no al elegir cocina.
+_SITIO_DE_COMER = re.compile(r"\b(restaurantes?|bar|pub|taberna|cervecer\w*|bodega|vinoteca|comida|snack|"
+                             r"cocteler\w*|lounge|meson|teteria|cafe|bocadillos|bocateria|pollos?|polleria)\b|餐")
+
+
+def cocina_canonica(texto):
+    """La cocina de COCINAS que corresponde a esa categoría (de Jev o de Google), o None si no es una cocina."""
+    if not isinstance(texto, str) or not texto.strip():
+        return None
+    if texto in COCINAS:
+        return texto
+    limpio = _sin_tildes(texto) + "".join(c for c in texto if ord(c) > 0x2e80)   # _sin_tildes se come el chino
+    if _NO_ES_RESTAURANTE.search(limpio) and "kebab" not in limpio:
+        return None
+    return next((cocina for cocina, raices in _RAICES_COCINA if any(r in limpio for r in raices)), None)
+
+
+def sitio_de_comer(texto):
+    """¿Es de comer un sitio con esa categoría? Sin categoría no se sabe: sí (Jev no pudo clasificarlo)."""
+    if not isinstance(texto, str) or not texto.strip():
+        return True
+    limpio = _sin_tildes(texto) + "".join(c for c in texto if ord(c) > 0x2e80)
+    if cocina_canonica(texto) is not None:
+        return True
+    return not _NO_ES_RESTAURANTE.search(limpio) and bool(_SITIO_DE_COMER.search(limpio))
 
 
 def resumen_mencion_plato(id_restaurante, plato_deseado, df_platos):
