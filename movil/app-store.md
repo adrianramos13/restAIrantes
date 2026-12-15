@@ -16,20 +16,23 @@ No pongas aquí la contraseña de la cuenta de prueba: este fichero está en Git
 
 ## Texto promocional (170)
 
-Deja de dudar dónde comer: Usmea elige entre los restaurantes que ya tienes guardados en Google Maps y te dice cuáles te pillan cerca ahora mismo.
+Encuentra restaurantes a tu gusto donde tú quieras: elige zona, cocina, precio y tiempo, y Usmea te enseña los que encajan contigo, con el plato que mejor valoran.
 
 ## Descripción (4000)
 
-¿Tienes cientos de restaurantes guardados en Google Maps y nunca sabes a cuál ir? Usmea los ordena por ti.
+¿Qué te apetece y dónde? Elige la zona, el tipo de cocina, tu presupuesto y cuánto tiempo tienes, y Usmea te enseña los restaurantes que encajan contigo, del mejor al peor.
 
 COMER HOY
-Dinos dónde estás, cuánto tiempo tienes y cómo te mueves, y Usmea te enseña los sitios de tu lista que te pillan a tiempo, con lo que más se recomienda de cada uno. Filtra por tipo de cocina, precio o un plato concreto («quiero croquetas»).
+Escribe una calle o un barrio (o usa tu ubicación), di cuánto quieres andar o conducir y qué te apetece: cocina, precio o un plato concreto («quiero croquetas»). Usmea busca entre miles de restaurantes ya analizados y te da solo los que cumplen todo, en lista o en el mapa, con lo que más se recomienda de cada uno.
 
-TU LISTA, POR FIN ÚTIL
-Pega el enlace de tu lista de Google Maps y Usmea la convierte en fichas: tipo de cocina, precio, nota, platos más mencionados en las reseñas y cuánto tardas en llegar. Guarda en tu Eatlist los que quieres probar y marca los que ya has visitado con tus estrellas y un comentario.
+RESTAURANTES A TU GUSTO
+Usmea lee las reseñas por ti: de cada sitio sabes su tipo de cocina, su precio, su nota y los platos que más elogia la gente. Con Food match, desliza restaurantes que aún no conoces y Usmea aprende lo que te gusta.
+
+TUS SITIOS, ORDENADOS
+Guarda los restaurantes que te gustan en tu lista y en tu Eatlist los que quieres probar, y marca los que ya has visitado con tus estrellas y un comentario. Si ya tienes una lista en Google Maps, puedes traerla con su enlace.
 
 DESCUBRE SITIOS NUEVOS
-Busca cualquier restaurante en el mapa, mira «Lo mejor de la semana» según lo que valora la gente y pide el análisis de los que te llamen la atención. Con Food match, desliza restaurantes que aún no conoces: los que te gustan van directos a tu lista.
+Explora cualquier zona en el mapa, mira «Lo mejor de la semana» según lo que valora la gente y pide el análisis de los sitios que te llamen la atención.
 
 CON TUS AMIGOS
 Añade a tus amigos por su @usuario, mira dónde han ido y qué les ha parecido, descubrid los restaurantes que tenéis en común y apuntad juntos las comidas que compartís. Usmea también te sugiere gente con la que salir a cenar.
@@ -39,7 +42,7 @@ Tu correo no lo ve nadie y tu ubicación no se guarda. Sin anuncios y sin rastre
 
 ## Palabras clave (100, separadas por comas, sin espacios después de la coma)
 
-restaurantes,comer,cenar,google maps,lista,amigos,reseñas,madrid,recomendaciones,tapas,sitios
+restaurantes,comer,cenar,cerca,cocina,amigos,reseñas,madrid,recomendaciones,tapas,brunch
 
 ## Novedades de esta versión
 
@@ -54,7 +57,7 @@ Primera versión de Usmea.
 - **Notas:**
 
 ```
-Usmea recommends restaurants from the user's own Google Maps list.
+Usmea recommends restaurants that match the user's tastes (cuisine, price, dish) in the area they choose.
 
 The demo account already has a list of restaurants, a friend (@amigoprueba1), visits and an Eatlist, so every screen shows content.
 
@@ -100,12 +103,12 @@ La edad final la calcula Apple. La política de privacidad dice «no está pensa
 
 ## Capturas de pantalla
 
-- iPhone de **6,9″** (1320 × 2868), de 3 a 10 capturas. Apple las adapta a los demás tamaños.
+- Listas en `marketing/capturas-app-store/` a 1179 × 2556 (tamaño que acepta Apple), de 3 a 10. Apple las adapta a los demás tamaños.
 - Como la app solo es para iPhone, no hacen falta capturas de iPad.
-- Propuesta, con la cuenta de prueba en TestFlight:
-  1. Inicio (portada con la cinta de fotos)
-  2. Comer hoy con resultados
-  3. Ficha de un restaurante
-  4. Descubrir con el mapa
-  5. Food match
-  6. Perfil de un amigo (en común)
+- Orden propuesto (primero lo de gustos y zona):
+  1. `6_mapa.png`: Comer hoy en el mapa, con la zona y los filtros arriba
+  2. `1_inicio.png`: Inicio con la idea del día
+  3. `2_ficha.png`: ficha de un restaurante
+  4. `3_food_match.png`: Food match
+  5. `4_buscar.png`: Descubrir (rehacerla sin el restaurante repetido)
+  6. `5_amigos.png`: mejor cambiarla por una pantalla completa (Perfil o Diario)

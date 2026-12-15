@@ -4,5 +4,6 @@ Encuentra dónde comer cerca de ti a partir de tu propia lista de Google Maps, c
 
 - [Política de privacidad](privacidad)
 - [Ayuda y soporte](soporte)
+- [Borrar tu cuenta](borrar-cuenta)
 
 Contacto: [usmeaapp@gmail.com](mailto:usmeaapp@gmail.com)
