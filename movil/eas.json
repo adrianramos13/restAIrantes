@@ -4,6 +4,13 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "preproduccion": {
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "preproduccion",
+        "EXPO_PUBLIC_API_URL": "https://restairantes-pre-216205793659.europe-west1.run.app"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "env": {
