@@ -9,3 +9,6 @@ origen/procesador.log
 origen/gasto_jev.json
 obtener_datos/.cache/
 origen/perfil_chrome_roto/
+
+# Documento privado de arquitectura (enlaces y gastos)
+ARQUITECTURA.md
