@@ -1,0 +1,46 @@
+# Tests en cada PR a develop o main (y en cada push a develop). La regla «proteger main» de GitHub puede exigir que
+# pasen («python» y «movil») antes de dejar fusionar. Sin secretos: pytest corre en modo local con los excels.
+name: Tests
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |   # imagenes/ (1,4 GB) no hace falta: sin foto local la app usa la URL de Google
+            /*
+            !/imagenes/
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r api/requirements.txt -r requirements-dev.txt -r obtener_datos/requirements.txt
+      - run: pytest tests/ -q
+
+  movil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: movil
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: movil
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: movil/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint src
