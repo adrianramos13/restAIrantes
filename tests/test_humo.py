@@ -155,13 +155,18 @@ def test_los_css_no_llevan_menor_que():
         assert "<" not in css.read_text(encoding="utf-8"), css.name
 
 
+def filtros(at):
+    """La etiqueta del desplegable «Filtros» (hasta Streamlit 1.64 AppTest lo daba como `status`)."""
+    return (at.expander or at.status)[0].label
+
+
 def test_mi_lista_dice_cuantos_filtros_hay_puestos():
     at = nueva_app(seccion="mi_lista")
     at.session_state["ml_cocinas"] = ["Italiana"]            # lo que hace tocar "Italiana" en la gráfica del Perfil
     at.run()
-    assert at.status[0].label == "Filtros (1)"
+    assert filtros(at) == "Filtros (1)"
     at.slider(key="ml_nota").set_value(4.0).run()
-    assert at.status[0].label == "Filtros (2)"
+    assert filtros(at) == "Filtros (2)"
 
 
 
@@ -171,7 +176,7 @@ def test_tocar_mi_lista_en_la_barra_quita_todos_los_filtros():
     at.multiselect(key="ml_cocinas").select("Japonesa").run()
     at.slider(key="ml_nota").set_value(4.5).run()
     at.toggle(key="ml_cerrados").set_value(True).run()
-    assert at.status[0].label == "Filtros (3)"
+    assert filtros(at) == "Filtros (3)"
     at.session_state["seccion"] = "perfil"
     at.run()
     at.session_state["seccion"] = "mi_lista"
@@ -180,4 +185,4 @@ def test_tocar_mi_lista_en_la_barra_quita_todos_los_filtros():
     assert not at.exception, [e.value for e in at.exception]
     assert at.text_input(key="ml_texto").value == "" and at.multiselect(key="ml_cocinas").value == []
     assert at.slider(key="ml_nota").value == 0.0 and at.toggle(key="ml_cerrados").value is False
-    assert at.status[0].label == "Filtros"
+    assert filtros(at) == "Filtros"

@@ -123,6 +123,7 @@ def _pedir(cliente, usuario, lugar):
     st.session_state.setdefault("lugares_pedidos", set()).add(lugar["id"])
     _buscar.clear()
     st.toast("¡Pedido! En un par de minutos tendrá su ficha completa.", icon=":material/hourglass_top:")
+    st.session_state["lugar_abrir"] = lugar
 
 
 def _avisar_cerrado(cliente, lugar):
@@ -134,6 +135,7 @@ def _avisar_cerrado(cliente, lugar):
     st.session_state.setdefault("lugares_ocultos", set()).add(lugar["id"])
     _buscar.clear()
     st.toast("Gracias: ya no saldrá en Explorar.", icon=":material/check:")
+    st.session_state["lugar_abrir"] = lugar
 
 
 @st.fragment(run_every=SEGUNDOS_ENTRE_COMPROBACIONES)
@@ -158,6 +160,10 @@ def _ficha_lugar(cliente, usuario, lugar, ficha):
 
     @st.dialog(str(lugar["nombre"]), width="medium")
     def _ventana():
+        if "lugar_abrir" in st.session_state:
+            # Un botón de aquí (_pedir/_avisar_cerrado) ha pedido reabrirla: la ventana se vuelve a ejecutar sola,
+            # así que recargamos la página entera para que la lista de detrás también cambie.
+            st.rerun()
         if lugar.get("restaurante_id"):
             try:
                 maestro, platos = _restaurante(cliente, int(lugar["restaurante_id"]))
