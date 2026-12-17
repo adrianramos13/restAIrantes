@@ -1,0 +1,21 @@
+# Lo único que necesita la imagen de la API es api/, algoritmo/ y los requirements (ver Dockerfile).
+# Esto es una segunda barrera: aunque alguien cambie el Dockerfile, los secretos y los datos locales no entran.
+.streamlit/secrets.toml
+**/secrets.toml
+**/.env*
+.git
+.github
+.devcontainer
+.playwright-mcp
+.pytest_cache
+**/__pycache__
+graphify-out
+origen
+obtener_datos
+excels
+imagenes
+movil
+panel
+tests
+supabase
+*.stackdump

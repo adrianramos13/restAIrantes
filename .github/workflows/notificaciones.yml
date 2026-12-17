@@ -1,0 +1,40 @@
+# Notificaciones push programadas de la app (obtener_datos/notificaciones.py): cada hora mira a quién le toca el
+# aviso de perfil a medias (24 h), el recordatorio de los lunes (12:00 Madrid) o el de 2 semanas sin entrar, y se
+# los manda por Expo Push (gratis). La de solicitud de amistad la manda la API al momento, no esto.
+# Secretos: SUPABASE_URL y SUPABASE_CLAVE_SERVICIO (los mismos que «Alertas»). El registro solo muestra números.
+name: Notificaciones
+
+on:
+  schedule:
+    - cron: "17 * * * *"       # cada hora, a y 17 (las horas en punto van más cargadas en GitHub)
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Solo contar a quién le tocaría, sin mandar nada"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notificaciones        # nunca dos a la vez: se mandarían avisos dobles
+  cancel-in-progress: false
+
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_CLAVE_SERVICIO: ${{ secrets.SUPABASE_CLAVE_SERVICIO }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar
+        run: pip install requests pandas numpy
+      - name: Mandar los avisos que toquen
+        run: python obtener_datos/notificaciones.py ${{ inputs.simular && '--simular' || '' }}

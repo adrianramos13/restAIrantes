@@ -1,0 +1,53 @@
+# Qué NO sube `eas build` (solo EAS lo lee; Git sigue con .gitignore). Con este archivo EAS ignora los .gitignore,
+# así que aquí van sus reglas más las carpetas que la app móvil no necesita (sin esto subía 2,7 GB: imagenes/ y
+# compañía). Solo exclusiones: una lista blanca con «/*» + «!/movil/» dejó el paquete vacío (80 B) y la build falló.
+
+# --- lo que la app móvil no usa (solo necesita movil/) ---
+/imagenes/
+/excels/
+/reels-out/
+/marketing/
+/logo-in/
+/logo-out/
+/origen/
+/algoritmo/
+/api/
+/panel/
+/obtener_datos/
+/supabase/
+/tests/
+/docs/
+/graphify-out/
+/.streamlit/
+/.claude/
+/.github/
+/.playwright-mcp/
+
+# --- .gitignore de la raíz ---
+__pycache__/
+*.stackdump
+
+# --- movil/.gitignore ---
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.pem
+.env*.local
+*.tsbuildinfo
+/movil/example
+/movil/ios/
+/movil/android/

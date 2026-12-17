@@ -1,0 +1,76 @@
+{
+ "schema": 2,
+ "slug": "usmea",
+ "name": "Usmea",
+ "description": "App de Madrid que te dice dónde comer con tu lista de Google Maps. Mascota: Pimentón, diablillo cocinero.",
+ "language": "es",
+ "colors": {
+  "primary": "#1F1A14",
+  "accent": "#F7941D",
+  "light": "#FBF7F2",
+  "text_on_primary": "#FBF7F2",
+  "text_on_accent": "#1F1A14",
+  "extra": {
+   "c1": "#D0141A"
+  }
+ },
+ "fonts": {
+  "heading": {
+   "family": "Fraunces",
+   "weights": [
+    600,
+    700,
+    800
+   ],
+   "source": "google"
+  },
+  "body": {
+   "family": "Inter",
+   "weights": [
+    500,
+    600,
+    700
+   ],
+   "source": "google"
+  }
+ },
+ "logos": {
+  "mark_on_light": "assets/10_simbolo_cuchara_tridente.png"
+ },
+ "lut": null,
+ "tagline": "Husmea dónde comer",
+ "guide": null,
+ "rules": "rules.md",
+ "styles": {
+  "default": "marker",
+  "allowed": [
+   "marker",
+   "brand",
+   "minimal",
+   "editorial",
+   "bold"
+  ]
+ },
+ "subtitles_default": "accent",
+ "motion": null,
+ "tone": {
+  "preset": "bold"
+ },
+ "voice": "",
+ "forbidden_imagery": [],
+ "forbidden_imagery_en": [],
+ "cta_library": null,
+ "asset_verdicts": null,
+ "approver": "brand owner (to confirm)",
+ "account": "creator",
+ "music_policy": "do not burn in without a commercial license; pick the track in the app when publishing",
+ "memes_policy": "normal",
+ "inserts": {},
+ "brandbook": [],
+ "fonts_found": null,
+ "examples": [],
+ "derived": [],
+ "created": "2026-12-08",
+ "updated": "2026-12-08",
+ "last_used": null
+}

@@ -1,7 +1,11 @@
-[data-testid="stMainBlockContainer"] { padding-top: 3rem; padding-bottom: 2rem; }
+/* Solo desplazamiento vertical: nada se sale por los lados (p. ej. la cinta de fotos de la portada).
+   clip y no hidden: hidden convertiría estos contenedores en zona de scroll y rompería el botón fijo (sticky). */
+html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stMain"] { overflow-x: clip; }
+/* abajo, hueco para la barra de secciones fija (componentes/barra.*: ~64 px + la zona segura del móvil) */
+[data-testid="stMainBlockContainer"] { padding-top: 3rem; padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 .st-key-boton_buscar {
-  position: sticky; bottom: 0; z-index: 10;
-  padding: 16px 0 calc(12px + env(safe-area-inset-bottom));
+  position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 10;   /* justo encima de la barra */
+  padding: 16px 0 12px;
   background: linear-gradient(to top, #FBF7F2 75%, rgba(251, 247, 242, 0));
 }
 @media (prefers-color-scheme: dark) {
@@ -11,3 +15,81 @@
   [data-testid="stBaseButton-primary"] *, [data-testid="stBaseLinkButton-primary"] * { color: inherit !important; }
 }
 .st-key-boton_buscar button { min-height: 52px; font-size: 1.05rem; font-weight: 600; }
+
+/* Ficha: el botón "Ya he ido" se pone verde si ya has ido (contenedor con key "visitado_" + id del restaurante). */
+[class*="st-key-visitado_"] button { background: rgba(22, 163, 74, 0.10); border-color: #16A34A; color: #15803D; }
+@media (prefers-color-scheme: dark) { [class*="st-key-visitado_"] button { color: #4ADE80; } }
+
+/* Mini perfil de un amigo: "Quitar de amigos" en rojo, que se vea que es una acción seria */
+.st-key-quitar_amigo button { background: rgba(220, 38, 38, 0.08); border-color: #DC2626; color: #B91C1C; }
+@media (prefers-color-scheme: dark) { .st-key-quitar_amigo button { color: #F87171; } }
+
+/* Perfil, "Tus estadísticas": el nº de restaurantes es un botón (lleva a Mi lista) con pinta de cifra grande. */
+/* Como st.metric: la palabra pequeña arriba y la cifra grande debajo (column-reverse: en el texto va primero
+   la cifra), con la flecha al lado para que se vea que se puede tocar. */
+.st-key-ver_mi_lista button { padding: 0; min-height: 0; color: var(--st-text-color); }
+.st-key-ver_mi_lista button p {
+  display: flex; flex-direction: column-reverse; align-items: flex-start; font-size: 14px; line-height: 1.6;
+}
+.st-key-ver_mi_lista button strong { font-size: 2.25rem; font-weight: 400; line-height: 1.15; }
+
+/* Perfil, gráfica de cocinas: solo se toca (lleva a Mi lista). Sin barra de herramientas (tabla, descargar,
+   pantalla completa), sin seleccionar el texto al arrastrar y, en el móvil, el dedo desplaza la página. */
+.st-key-grafica_cocinas [data-testid="stElementToolbar"] { display: none; }
+.st-key-grafica_cocinas .vega-embed { user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+
+/* Amigos: avatar redondo (foto de Google o inicial sobre su color) y solicitudes destacadas */
+.avatar-amigo {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  border-radius: 50%; overflow: hidden; color: #FFFFFF; font-weight: 700; vertical-align: middle;
+}
+.avatar-amigo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+[class*="st-key-solicitud_"] { background: rgba(194, 65, 12, 0.08); border: 1px solid var(--st-primary-color) !important; }
+
+/* Perfil, cabecera estilo Instagram: nombre, @usuario pegado debajo y las tres cifras (número arriba, texto debajo). */
+.perfil-nombre { font-family: var(--st-heading-font, serif); font-size: 1.35rem; font-weight: 700; line-height: 1.2; }
+.perfil-alias { font-size: 0.95rem; opacity: 0.7; line-height: 1.3; }
+[class*="st-key-contador_"] button { padding: 0; min-height: 0; color: var(--st-text-color); }
+[class*="st-key-contador_"] button p {
+  display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 1.3;
+}
+/* Ordenar de las listas (también en las ventanas «idos» / «en tu lista»): las tres opciones en una sola fila */
+.st-key-ml_orden [data-testid="stButtonGroup"] > div { flex-wrap: nowrap; }
+.st-key-ml_orden button { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
+.st-key-ml_orden button p { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[class*="st-key-contador_"] button strong { font-size: 1.3rem; font-weight: 700; line-height: 1.2; }
+
+/* Perfil, "Tus datos": tarjetas de dos en dos */
+.insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.insight {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 12px; border-radius: 12px;
+  background: var(--st-secondary-background-color); border: 1px solid var(--st-border-color);
+}
+.insight-icono { font-size: 1.2rem; }
+.insight-valor { font-size: 1.25rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.insight-texto { font-size: 0.85rem; opacity: 0.75; line-height: 1.3; }
+
+/* Ficha, "Tu eatlist": ventanita flotante encima de la ficha, con el resto oscurecido (sombra enorme) */
+.st-key-capa_eatlist, .st-key-capa_visita, .st-key-capa_resenas {
+  position: fixed; z-index: 1000; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(92vw, 420px); max-height: 85vh; overflow-y: auto; padding: 8px 20px 20px; border-radius: 16px;
+  background: #FBF7F2; border: 1px solid rgba(0, 0, 0, 0.08);   /* aquí no llegan las variables --st-* del tema */
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+@media (prefers-color-scheme: dark) {
+  .st-key-capa_eatlist, .st-key-capa_visita, .st-key-capa_resenas { background: #16130F; border-color: rgba(255, 255, 255, 0.12); }
+}
+
+/* Ficha abierta desde la valoración de otra persona (amigos, lo mejor de la semana, el perfil de un amigo): otro fondo */
+/* mismo tono crema que el fondo (#FBF7F2 / #16130F), un punto más marcado */
+[role="dialog"]:has(.st-key-ficha_valorada) { background: #F5EADB; }
+@media (prefers-color-scheme: dark) { [role="dialog"]:has(.st-key-ficha_valorada) { background: #241D16; } }
+
+/* Ficha, eatlist: vista previa sutil de cómo quedaría la lista alrededor del puesto elegido */
+.eat-previa {
+  margin-top: -4px; padding: 6px 10px; border-radius: 10px; font-size: 0.88rem;
+  background: var(--st-secondary-background-color); border: 1px dashed var(--st-border-color);
+}
+.eat-fila { display: flex; gap: 10px; padding: 2px 0; opacity: 0.7; }
+.eat-fila.eat-este { opacity: 1; font-weight: 700; color: var(--st-primary-color); }
+.eat-n { min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }

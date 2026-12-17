@@ -1,0 +1,18 @@
+{"duracion_min": 0, "cola": 1.8,
+ "frases": [
+  {"t": 0.05, "trozos": [{"texto": "El grupo. Un *viernes*.", "estilo": "rapido", "marca": "grupo"}]},
+  {"trozos": [{"texto": "«me da igual»…", "estilo": "aburrido", "marca": "m1"},
+              {"texto": "«lo que queráis»…", "estilo": "aburrido", "marca": "m2"},
+              {"texto": "«yo como de todo»…", "estilo": "aburrido", "marca": "m3"}]},
+  {"trozos": [{"texto": "*Cuarenta y tres* mensajes después…", "estilo": "rapido", "marca": "m43"}]},
+  {"trozos": [{"texto": "¿¡Me da *igual*!?", "estilo": "grito", "marca": "grito", "pausa_antes": 0.35},
+              {"texto": "¡Ni de *broma*!", "estilo": "grito", "marca": "broma"}]},
+  {"trozos": [{"texto": "*Taberna El Cucharón*.", "estilo": "normal", "marca": "taberna"},
+              {"texto": "A nueve minutos. Y croquetas de las *buenas*.", "estilo": "rapido", "marca": "croquetas"}]},
+  {"trozos": [{"texto": "*Resuelto*.", "estilo": "grito", "marca": "resuelto"},
+              {"texto": "En diez segundos.", "estilo": "grave", "marca": "diez"}]}],
+ "sfx": [{"marca": "grupo", "sonido": "notificacion"}, {"marca": "m1", "sonido": "notificacion"},
+         {"marca": "m2", "sonido": "notificacion"}, {"marca": "m3", "sonido": "notificacion"},
+         {"marca": "m43", "sonido": "whoosh"}, {"marca": "grito", "sonido": "rayado", "desfase": -0.4},
+         {"marca": "broma", "sonido": "golpe"}, {"marca": "taberna", "sonido": "ding"},
+         {"marca": "croquetas", "sonido": "notificacion", "desfase": 1.3}, {"marca": "resuelto", "sonido": "golpe"}]}

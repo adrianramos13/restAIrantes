@@ -1,0 +1,19 @@
+# Lo que no aporta al grafo (fotos de restaurantes, audios y vídeos de los reels, datos brutos)
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.gif
+*.mp3
+*.wav
+*.mp4
+*.mov
+imagenes/
+origen/
+excels/
+graphify-out/
+reels-out/
+logo-in/
+logo-out/
+marketing/edit/
+marketing/reels/public/

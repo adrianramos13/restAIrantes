@@ -1,0 +1,16 @@
+{"duracion_min": 0, "cola": 1.8,
+ "frases": [
+  {"t": 0.05, "trozos": [{"texto": "*Trescientos cuarenta y siete* sitios guardados…", "estilo": "rapido", "marca": "hook"},
+                         {"texto": "¿y a cuántos has ido?", "estilo": "pregunta", "marca": "cuantos"}]},
+  {"trozos": [{"texto": "¡A *uno*!", "estilo": "grito", "marca": "uno"},
+              {"texto": "Siempre al *mismo*.", "estilo": "grave", "marca": "mismo"}]},
+  {"trozos": [{"texto": "Trae, que elijo *yo*.", "estilo": "normal", "marca": "trae"}]},
+  {"trozos": [{"texto": "Hoy toca *Ramen Kumo*.", "estilo": "pregunta", "marca": "ramen"},
+              {"texto": "A doce minutos.", "estilo": "rapido", "marca": "min"},
+              {"texto": "Pide las *gyozas*.", "estilo": "lento", "marca": "gyozas"}]},
+  {"trozos": [{"texto": "Deja de guardar sitios.", "estilo": "normal", "marca": "deja"},
+              {"texto": "¡*Empieza a ir*!", "estilo": "grito", "marca": "ir"}]}],
+ "sfx": [{"marca": "hook", "sonido": "whoosh"}, {"marca": "uno", "sonido": "golpe"}, {"marca": "mismo", "sonido": "pop"},
+         {"marca": "trae", "sonido": "whoosh", "desfase": -0.2}, {"marca": "ramen", "sonido": "ding"},
+         {"marca": "min", "sonido": "pop"}, {"marca": "gyozas", "sonido": "pop"}, {"marca": "deja", "sonido": "swipe", "desfase": -0.15},
+         {"marca": "ir", "sonido": "golpe"}]}

@@ -106,9 +106,10 @@ async def aceptar_cookies(page):
             pass
 
 
-async def buscar_restaurante(page, nombre):
+async def buscar_restaurante(page, nombre, cerca=None):
     """
-    Busca el restaurante directamente en Google Maps.
+    Busca el restaurante directamente en Google Maps: en CIUDAD o, con `cerca` = (lat, lon),
+    alrededor de ese punto (sitios de Explorar, que pueden estar en cualquier ciudad).
     """
 
     query = f"{nombre}, {CIUDAD}"
@@ -117,6 +118,9 @@ async def buscar_restaurante(page, nombre):
         "https://www.google.com/maps/search/?api=1&query="
         + quote(query)
     )
+    if cerca:
+        query = nombre
+        url = f"https://www.google.com/maps/search/{quote(nombre)}/@{cerca[0]},{cerca[1]},17z?hl=es"
 
     await page.goto(
         url,
@@ -141,7 +145,9 @@ async def abrir_ficha_desde_resultados(page, nombre):
 
     try:
         titulo = page.locator("h1").first
-        if await titulo.count() > 0 and await titulo.is_visible():
+        # Una lista de resultados también tiene <h1> ("Resultados"): solo es ficha si no hay feed
+        if (await page.locator('div[role="feed"]').count() == 0
+                and await titulo.count() > 0 and await titulo.is_visible()):
             texto = (await titulo.inner_text()).strip()
             if texto:
                 return True
@@ -201,7 +207,9 @@ async def obtener_datos_ficha(page):
     try:
         # Nombre
         try:
-            titulo = page.locator("h1").first
+            # Si se llegó desde una lista de resultados, su <h1> "Resultados" sigue en la página
+            titulo = page.locator("h1").filter(has_text=re.compile(r"\S")).filter(
+                has_not_text=re.compile(r"^Resultados$")).first
 
             if await titulo.count() > 0:
                 datos["nombre_google"] = (
@@ -305,6 +313,90 @@ async def obtener_datos_ficha(page):
         pass
 
     return datos
+
+
+# Lo que en una lista de Google Maps sale en la propia lista (extraer_html.py) y para un sitio suelto hay que
+# leer de su ficha. Precio y nº de reseñas solo aparecen con la sesión de Google iniciada (como en la lista).
+_JS_FICHA_EXTRA = r"""() => {
+  const main = document.querySelector('[role="main"]') || document.body;
+  const texto = main.innerText || '';
+  const cocina = main.querySelector('button.DkEaL, button[jsaction*="category"]');
+  const foto = document.querySelector('button[jsaction*="heroHeaderImage"] img');
+  const precio = texto.match(/\d+\s*[-–]\s*\d+\s*€|(más|menos) de \d+\s*€|\d+\s*€\s*o más/i);
+  const cerrado = texto.match(/Cerrado (permanentemente|temporalmente)/);
+  const resenas = texto.match(/^\s*\d[,.]\d\s*\n?\s*\(([\d.\s]+)\)/m);
+  return {
+    cocina: cocina ? cocina.innerText.trim() : '',
+    precio: precio ? precio[0].replace('–', '-') : '',
+    estado: cerrado ? cerrado[0] : '',
+    foto: foto ? foto.src : '',
+    resenas: resenas ? parseInt(resenas[1].replace(/\D/g, ''), 10) : null,
+  };
+}"""
+
+
+async def obtener_datos_extra(page):
+    """Cocina, precio, si está cerrado, foto y nº de reseñas de la ficha abierta ('' / None si no salen)."""
+    try:
+        return await page.evaluate(_JS_FICHA_EXTRA)
+    except Exception:
+        return {"cocina": "", "precio": "", "estado": "", "foto": "", "resenas": None}
+
+
+# Fotos de la galería de la ficha (solo con la sesión de Google: sin ella sale un visor de una sola foto).
+# Pestañas de la galería: «Todas», «Comida y bebida», «Ambiente», «Carta», platos sueltos...
+# Miniaturas de la cuadrícula: cada una va dentro de un elemento «Foto N» (los vídeos, «Google Videos») y sale dos
+# veces (dos capas). Se devuelve la URL sin el sufijo de tamaño («=w203-h152-k-no»), ya sin repetidas.
+_JS_MINIATURAS = r"""() => [...new Set([...document.querySelectorAll('[style*="background-image"]')]
+  .filter(e => /^Foto \d+/.test(e.closest('[aria-label]')?.getAttribute('aria-label') || ''))
+  .map(e => ((e.style.backgroundImage.match(/url\("?(.*?)"?\)/) || [])[1] || '').split('=')[0])
+  .filter(u => u.includes('googleusercontent'))
+  .map(u => u.startsWith('//') ? 'https:' + u : u))]"""
+FOTOS_COMIDA, FOTOS_AMBIENTE = 3, 1
+
+
+async def _miniaturas_estables(page, antes=None):
+    """Las miniaturas cuando dejan de cambiar (y son distintas de `antes`, si se da); [] si no llegan."""
+    previas = None
+    for _ in range(15):
+        await page.wait_for_timeout(400)
+        ahora = await page.evaluate(_JS_MINIATURAS)
+        if ahora and ahora == previas and ahora != antes:
+            return ahora
+        previas = ahora
+    return []
+
+
+async def _miniaturas_de_pestana(page, pestana):
+    for boton in (page.get_by_role("tab", name=pestana, exact=True), page.get_by_role("button", name=pestana, exact=True)):
+        if await boton.count():
+            antes = await page.evaluate(_JS_MINIATURAS)
+            await boton.first.click()
+            return await _miniaturas_estables(page, antes)
+    return []
+
+
+async def obtener_fotos_galeria(page):
+    """Con la ficha abierta: {principal, comida: [hasta FOTOS_COMIDA], ambiente: [hasta FOTOS_AMBIENTE]} (URLs de
+    Google; '' / [] si no hay). Sin pestaña «Comida y bebida» o «Ambiente», se completa con las de «Todas»."""
+    vacio = {"principal": "", "comida": [], "ambiente": []}
+    try:
+        principal = await page.evaluate(_JS_FICHA_EXTRA)
+        boton = page.locator('button[jsaction*="heroHeaderImage"]').first
+        if not await boton.count():
+            return vacio
+        await boton.click()
+        todas = await _miniaturas_estables(page)
+        comida = (await _miniaturas_de_pestana(page, "Comida y bebida"))[:FOTOS_COMIDA]
+        ambiente = [u for u in await _miniaturas_de_pestana(page, "Ambiente") if u not in comida][:FOTOS_AMBIENTE]
+        resto = [u for u in todas if u not in comida + ambiente]
+        comida += resto[:FOTOS_COMIDA - len(comida)]
+        resto = resto[FOTOS_COMIDA:]
+        ambiente += [u for u in resto if u not in comida][:FOTOS_AMBIENTE - len(ambiente)]
+        await page.keyboard.press("Escape")
+        return {"principal": principal.get("foto", ""), "comida": comida, "ambiente": ambiente}
+    except Exception:
+        return vacio
 
 
 async def _hay_tarjetas_resena(page):
@@ -941,7 +1033,9 @@ def _filas_por_resena(resultado_base, reseñas):
     return resultados
 
 
-async def procesar_restaurante(page, nombre, indice, total):
+async def procesar_restaurante(page, nombre, indice, total, cerca=None):
+    """Reseñas de un restaurante (una fila por reseña). Con `cerca` = (lat, lon) se busca alrededor de ese
+    punto y se leen además de su ficha los datos que de una lista saldrían en la lista (columnas "Ficha ...")."""
     print("\n" + "=" * 70)
     print(f"[{indice}/{total}] {nombre}")
     print("=" * 70)
@@ -967,7 +1061,7 @@ async def procesar_restaurante(page, nombre, indice, total):
         # ---------------------------------------------------------
         # 1. BUSCAR RESTAURANTE
         # ---------------------------------------------------------
-        encontrado = await buscar_restaurante(page, nombre)
+        encontrado = await buscar_restaurante(page, nombre, cerca)
 
         if not encontrado:
             print("No se encontró el restaurante.")
@@ -993,6 +1087,16 @@ async def procesar_restaurante(page, nombre, indice, total):
             "Nº reseñas Google": datos_ficha.get("num_reviews_google"),
             "Dirección": datos_ficha.get("direccion_google", ""),
         })
+        if cerca:
+            extra = await obtener_datos_extra(page)
+            resultado_base.update({
+                "Ficha cocina": extra["cocina"], "Ficha precio": extra["precio"], "Ficha estado": extra["estado"],
+                "Ficha foto": extra["foto"], "Ficha nº reseñas": extra["resenas"],
+            })
+            if "permanentemente" in extra["estado"].lower():   # cerrado: ni reseñas ni Jev
+                print("Cerrado permanentemente según Google Maps.")
+                resultado_base["Estado"] = "CERRADO"
+                return [resultado_base]
 
         lat, lon = extraer_lat_lon(datos_ficha.get("url_google", ""))
         resultado_base["Latitud"] = lat
@@ -1144,22 +1248,13 @@ async def main():
         # Abrir navegador
         # ----------------------------------------------------
 
-        browser = await p.chromium.launch(
-            headless=False,
-            args=[
-                "--disable-blink-features=AutomationControlled"
-            ]
-        )
-
-        context = await browser.new_context(
-            locale="es-ES",
-            viewport={
-                "width": 1440,
-                "height": 900,
-            }
-        )
-
-        page = await context.new_page()
+        # Con TU sesión de Google (la misma que usa extraer_html.py --url): sin sesión,
+        # Google Maps enseña una vista limitada con solo ~5 reseñas por sitio.
+        from extraer_html import _abrir_chrome_con_sesion, _asegurar_sesion
+        browser = await _abrir_chrome_con_sesion(p)   # contexto persistente: se cierra igual
+        page = browser.pages[0] if browser.pages else await browser.new_page()
+        await page.goto("https://www.google.com/maps?hl=es", wait_until="load")
+        await _asegurar_sesion(page, "https://www.google.com/maps?hl=es")
 
         # ----------------------------------------------------
         # Procesar restaurantes

@@ -1,0 +1,17 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://restairantes-216205793659.europe-west1.run.app"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

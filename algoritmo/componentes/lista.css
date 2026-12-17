@@ -36,4 +36,74 @@
   background: var(--st-border-color); color: var(--st-text-color);
 }
 .lr-flecha { flex: 0 0 auto; font-size: 22px; opacity: 0.4; }
+/* Explorar: icono de la cocina sobre fondo suave (no hay foto) y etiqueta del estado del análisis */
+.lr-inicial.lr-icono { font-size: 36px; background: var(--st-border-color); opacity: 1; }
+.lr-estado-analizado { background: #DCFCE7; color: #14532D; }
+.lr-estado-pendiente, .lr-estado-procesando { background: #FFEDD5; color: #7C2D12; }
+.lr-estado-error { background: #FEE2E2; color: #7F1D1D; }
+/* Ya has ido: borde y etiqueta verdes */
+.lr-visitado { border-color: #16A34A; }
+.lr-ido { background: #DCFCE7; color: #14532D; }
+/* "Tus amigos han ido a" */
+.lr-quien { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 13px; }
+.lr-amigo {
+  color: var(--st-primary-color); font-weight: 700; font-size: 14px;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lr-cuando { flex: 0 0 auto; opacity: 0.7; white-space: nowrap; }
+.lr-estrellas { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.lr-e-dibujo { position: relative; display: inline-block; font-size: 16px; line-height: 1; }
+.lr-e-fondo { color: var(--st-border-color); }
+.lr-e-relleno { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: #F5A524; }
+.lr-cita {
+  font-size: 13px; font-style: italic; line-height: 1.35; opacity: 0.85;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+@media (prefers-color-scheme: dark) {
+  .lr-ido, .lr-estado-analizado { background: #14532D; color: #DCFCE7; }
+  .lr-estado-pendiente, .lr-estado-procesando { background: #7C2D12; color: #FFEDD5; }
+  .lr-estado-error { background: #7F1D1D; color: #FEE2E2; }
+}
+/* Carrusel ("Tus amigos han ido a"): tarjetas pequeñas en fila, se desliza hacia la derecha. La
+   siguiente asoma por el borde para que se vea que hay más. */
+.lr.lr-carrusel {
+  flex-direction: row; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px;
+  padding: 2px 2px 10px; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+}
+.lr-carrusel > li { flex: 0 0 160px; width: 160px; min-width: 0; display: flex; scroll-snap-align: start; }
+.lr-carrusel .lr-card {
+  flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; min-width: 0; width: 100%; padding: 8px;
+}
+/* tan estrecha que el "hace 2 días" va debajo del amigo: así su nombre tiene todo el ancho */
+.lr-carrusel .lr-quien { flex-direction: column; align-items: stretch; gap: 0; }
+.lr-carrusel .lr-foto { flex: none; width: 100%; height: 100px; }
+.lr-carrusel .lr-foto img, .lr-carrusel .lr-inicial { width: 100%; height: 100px; }
+.lr-carrusel .lr-num, .lr-carrusel .lr-flecha { display: none; }
+.lr-carrusel .lr-nombre { font-size: 15px; }
+/* Póster ("Lo mejor de la semana"): tiras bajas, una encima de otra. Foto redonda a la izquierda (con el puesto)
+   y a la derecha, arriba, el sitio y, abajo, dos recuadros: quién fue con sus estrellas | su comentario. */
+.lr-posters { gap: 8px; }
+.lr-posters .lr-card { gap: 10px; padding: 8px; min-height: 0; border-radius: 18px; }
+.lr-posters .lr-foto { flex: 0 0 64px; width: 64px; height: 64px; }
+.lr-posters .lr-foto img, .lr-posters .lr-inicial { width: 64px; height: 64px; border-radius: 50%; }
+.lr-posters .lr-info { gap: 6px; }
+.lr-barra {
+  display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; padding: 4px 10px;
+  border-radius: 10px; border: 1px solid var(--st-border-color); background: var(--st-background-color);
+}
+.lr-posters .lr-nombre { font-size: 15px; -webkit-line-clamp: 1; }
+.lr-posters .lr-meta { font-size: 12px; opacity: 0.8; }
+.lr-abajo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; }
+.lr-barra-quien { gap: 2px; }
+.lr-barra-quien .lr-amigo { font-size: 12px; max-width: 110px; }
+.lr-posters .lr-estrellas { gap: 4px; font-size: 12px; }
+.lr-posters .lr-e-dibujo { font-size: 13px; }
+.lr-posters .lr-cita { font-size: 12px; -webkit-line-clamp: 2; opacity: 0.9; }
 @media (prefers-reduced-motion: reduce) { .lr-card { transition: none; } .lr-card:active { transform: none; } }
+
+/* Tarjetas solo para mirar: sin cursor de enlace ni efecto al pulsar */
+.lr-card.lr-estatica { cursor: default; }
+.lr-card.lr-estatica:hover { border-color: var(--st-border-color); }
+.lr-card.lr-estatica:active { transform: none; }
+.lr-card.lr-visitado.lr-estatica { border-color: #16A34A; }
+.lr-flecha[hidden] { display: none; }

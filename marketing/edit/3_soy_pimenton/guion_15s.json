@@ -1,0 +1,18 @@
+{"duracion_min": 0, "cola": 1.8,
+ "frases": [
+  {"t": 0.05, "trozos": [{"texto": "¡*Para*!", "estilo": "grito", "marca": "para"},
+                         {"texto": "Antes de decir «me da igual»…", "estilo": "rapido", "marca": "antes"},
+                         {"texto": "*escúchame*.", "estilo": "lento", "marca": "escucha"}]},
+  {"trozos": [{"texto": "Soy *Pimentón*.", "estilo": "pregunta", "marca": "soy"},
+              {"texto": "Y huelo *restaurantes*.", "estilo": "normal", "marca": "huelo"}]},
+  {"trozos": [{"texto": "Tú me das tu lista de *Google Maps*…", "estilo": "rapido", "marca": "lista"},
+              {"texto": "y yo te digo *dónde comer hoy*.", "estilo": "grito", "marca": "donde"}]},
+  {"trozos": [{"texto": "*Cerca*.", "estilo": "normal", "marca": "cerca"},
+              {"texto": "A *tu precio*.", "estilo": "normal", "marca": "precio"},
+              {"texto": "Y hasta *qué pedir*.", "estilo": "pregunta", "marca": "pedir"}]},
+  {"trozos": [{"texto": "*Usmea*.", "estilo": "grito", "marca": "usmea"},
+              {"texto": "Muy pronto en la App Store.", "estilo": "normal", "marca": "pronto"}]}],
+ "sfx": [{"marca": "para", "sonido": "golpe"}, {"marca": "soy", "sonido": "whoosh", "desfase": -0.2},
+         {"marca": "huelo", "sonido": "olfateo", "desfase": 0.7}, {"marca": "lista", "sonido": "swipe", "desfase": -0.1},
+         {"marca": "donde", "sonido": "ding"}, {"marca": "cerca", "sonido": "pop"}, {"marca": "precio", "sonido": "pop"},
+         {"marca": "pedir", "sonido": "pop"}, {"marca": "usmea", "sonido": "whoosh", "desfase": -0.25}]}

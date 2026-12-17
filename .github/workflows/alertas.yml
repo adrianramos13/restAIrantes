@@ -1,0 +1,39 @@
+# Alerta por correo: una vez al día cuenta los análisis que han fallado en las últimas 24 h y, si son más de 3, el
+# script manda un correo desde tu Gmail a UNA sola dirección (el secreto ALERTA_PARA). Nadie más lo recibe: la
+# comprobación no falla por la alerta, así que GitHub no manda sus propios avisos.
+# Secretos: SUPABASE_URL y SUPABASE_CLAVE_SERVICIO (los de «Comprobar sitios abiertos»), ALERTA_PARA, GMAIL_USUARIO y
+# GMAIL_CLAVE_APP (contraseña de aplicación de Google). Solo lee la base de datos.
+name: Alertas
+
+on:
+  schedule:
+    - cron: "0 7 * * *"        # cada día a las 7:00 UTC (8:00 en Madrid en invierno, 9:00 en verano)
+  workflow_dispatch:           # a mano, desde la pestaña Actions
+    inputs:
+      umbral:
+        description: "Avisar con más de N errores (pon -1 para probar que te llega el correo)"
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  errores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_CLAVE_SERVICIO: ${{ secrets.SUPABASE_CLAVE_SERVICIO }}
+      ALERTA_PARA: ${{ secrets.ALERTA_PARA }}
+      GMAIL_USUARIO: ${{ secrets.GMAIL_USUARIO }}
+      GMAIL_CLAVE_APP: ${{ secrets.GMAIL_CLAVE_APP }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar
+        run: pip install requests pandas numpy
+      - name: Contar los análisis con error y avisar
+        run: python obtener_datos/alertas.py --horas 24 --umbral "${{ inputs.umbral || '3' }}"

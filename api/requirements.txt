@@ -1,0 +1,5 @@
+# API para la app móvil (api/principal.py). Además de estas, usa las de la app: ../requirements.txt
+-r ../requirements.txt
+fastapi
+uvicorn
+tzdata   # zonas horarias para algoritmo/avisos.py (la imagen slim de Docker puede no traerlas)
