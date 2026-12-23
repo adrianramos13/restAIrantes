@@ -1399,7 +1399,12 @@ def explorar(multiusuario, monkeypatch):
         _lugar("l2", "Ya Analizado", CHUECA[0], CHUECA[1], "analizado", id_analizado)]}
     monkeypatch.setattr(datos.Supabase, "buscar_lugares", lambda self, texto="", cerca=None, radio_km=2.0, limite=200:
                         estado["busquedas"].append((texto, cerca)) or [dict(l) for l in estado["lugares"]])
-    monkeypatch.setattr(datos.Supabase, "pedir_analisis", lambda self, u, i: estado["pedidos"].append((u, i)))
+    def pedir_analisis(self, usuario, lugar_id):                       # como la real: lo apunta y lo deja en la cola
+        estado["pedidos"].append((usuario, lugar_id))
+        for lugar in estado["lugares"]:
+            if lugar["id"] == lugar_id and lugar["estado_analisis"] in ("sin_analizar", "error"):
+                lugar["estado_analisis"] = "pendiente"
+    monkeypatch.setattr(datos.Supabase, "pedir_analisis", pedir_analisis)
     monkeypatch.setattr(datos.Supabase, "restaurantes_por_ids", lambda self, ids: (
         maestro[maestro["ID"].isin(ids)].copy(), pd.DataFrame(columns=datos.COLUMNAS_PLATOS)))
     monkeypatch.setattr(datos.Supabase, "lugar_por_id", lambda self, i: next(

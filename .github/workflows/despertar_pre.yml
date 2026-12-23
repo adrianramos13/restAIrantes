@@ -1,0 +1,28 @@
+# Mantiene despierta la base de PREPRODUCCIÓN (usmea-pre): el plan gratis de Supabase pausa los proyectos que pasan
+# 7 días sin actividad. Dos veces por semana lee una fila de `restaurantes`; no escribe nada.
+# Secretos: SUPABASE_PRE_URL y SUPABASE_PRE_CLAVE (la clave secreta de usmea-pre, NO la de producción).
+# Los workflows programados solo corren desde la rama por defecto (main).
+name: Despertar preproducción
+
+on:
+  schedule:
+    - cron: "0 6 * * 1,4"      # lunes y jueves a las 6:00 UTC (nunca pasan más de 4 días)
+  workflow_dispatch:           # a mano, desde la pestaña Actions
+
+permissions: {}
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Leer una fila de usmea-pre
+        env:
+          URL: ${{ secrets.SUPABASE_PRE_URL }}
+          CLAVE: ${{ secrets.SUPABASE_PRE_CLAVE }}
+        run: |
+          test -n "$URL" && test -n "$CLAVE" || { echo "Faltan los secretos SUPABASE_PRE_URL / SUPABASE_PRE_CLAVE"; exit 1; }
+          # Claves nuevas (sb_secret_...): solo apikey; las antiguas (JWT) también van como Bearer.
+          case "$CLAVE" in sb_*) AUTH=();; *) AUTH=(-H "Authorization: Bearer $CLAVE");; esac
+          curl -fsS --retry 3 "${URL%/}/rest/v1/restaurantes?select=id&limit=1" -H "apikey: $CLAVE" "${AUTH[@]}" > /dev/null
+          echo "usmea-pre despierta"

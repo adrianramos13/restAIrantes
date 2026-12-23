@@ -6,6 +6,14 @@
 -- de servicio desde el servidor / tu ordenador (nunca llega al navegador) y filtran por
 -- usuario en el código.
 
+-- Los proyectos nuevos de Supabase ya no dan permisos a service_role sobre las tablas
+-- ("permission denied for table ..."): se los damos a todo lo que se cree a partir de aquí
+-- (estas tablas y las de las migraciones 002, 003...).
+grant usage on schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
+alter default privileges in schema public grant all on routines to service_role;
+
 -- Catálogo COMPARTIDO de restaurantes: si dos usuarios tienen el mismo restaurante, sus datos,
 -- reseñas y clasificación de Jev se calculan una sola vez.
 create table if not exists restaurantes (
