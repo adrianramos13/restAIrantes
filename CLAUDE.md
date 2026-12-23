@@ -102,6 +102,7 @@ Three environments, all free:
 | Production | `main` (protected: PR only), folder `restAIrantes` (the processor runs here) | prod | `restairantes` | EAS `production` -> stores |
 
 - Release: work on `develop` -> PR `develop -> main` (CI `.github/workflows/tests.yml`: pytest + tsc + eslint) -> merge deploys the prod API -> `git pull` in the prod folder and restart the processor -> EAS production build. Order: DB migration, then API, then app; the API must stay compatible with the app version already in the stores.
+- EAS builds: run from `movil/` with `EAS_NO_VCS=1` and `EAS_PROJECT_ROOT=..` (PowerShell: `$env:EAS_NO_VCS=1; $env:EAS_PROJECT_ROOT='..'; npx eas-cli@latest build -p android --profile preproduccion`). With git, EAS uploads the cloned `.git` (1.4 GB of committed `imagenes/`) regardless of `.easignore`; without it the archive is ~2 MB. Check with `eas build:inspect --stage archive`.
 - The pre DB has no user data; `obtener_datos/copiar_a_pre.py` copies catalog `restaurantes` + `lugares` around a point from prod (`--probar` first). Pre reads photos from the prod R2 bucket (read-only: no R2 keys in pre). New Supabase projects need `service_role` grants (top of `supabase/esquema.sql`).
 - Never check out an old branch in the prod folder: ignored files still tracked in old commits (the Jev cache) get overwritten or deleted.
 
