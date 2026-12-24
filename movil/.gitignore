@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase (avisos push Android): fuera de git porque el repo es público; EAS sí lo sube (no está en .easignore)
+google-services.json

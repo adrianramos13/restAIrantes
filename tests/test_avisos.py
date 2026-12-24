@@ -66,6 +66,13 @@ def test_falta_config_alias_zona_y_lista():
     assert "@usuario" in cuerpo and " y añadas restaurantes" in cuerpo and ruta == "/ajustes"
 
 
+def test_aviso_de_comensales_con_y_sin_datos():
+    assert avisos.aviso_invitacion("Ana", "ana", "Casa Pepe")[1] == \
+        "Ana (@ana) dice que fuisteis juntos a Casa Pepe. ¿Lo confirmas?"
+    titulo, cuerpo, ruta = avisos.aviso_invitacion(None, None, None)
+    assert cuerpo.startswith("Alguien dice") and "un restaurante" in cuerpo and ruta == "/notificaciones"
+
+
 def test_semanal_solo_lunes_desde_las_12_de_madrid():
     assert avisos.toca_semanal(LUNES_13)
     assert not avisos.toca_semanal(datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc))   # lunes 11:00

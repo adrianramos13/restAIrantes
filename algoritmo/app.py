@@ -67,6 +67,7 @@ from logica import (COL_ANADIDO, COL_CATEGORIA, COL_CATEGORIA_2, COL_VOTOS_2, OR
 from servicios import geocodificar_direccion, obtener_minutos_a_pie, obtener_minutos_coche
 import acceso
 import amigos
+import avisos
 import datos as bd
 import deslizar
 import explorar
@@ -574,6 +575,7 @@ def capa_visita(id_restaurante, visita, abierta):
             st.error("Tu visita está guardada, pero no se ha podido avisar a tus acompañantes "
                      "(¿falta ejecutar supabase/011_comensales.sql?).")
             return
+        avisos.avisar_comensales(BD, usuario, nuevos, id_restaurante)   # push al móvil; nunca lanza
     st.session_state.pop(abierta, None)
     amigos.limpiar_cache()
     st.toast("Ya no consta que hayas ido." if quitar else
