@@ -1,5 +1,5 @@
 """Notificaciones push de la app móvil (Expo Push: gratis, llega a iPhone y Android como cualquier notificación).
-Sin Streamlit. La API manda al momento la de solicitud de amistad; obtener_datos/notificaciones.py (GitHub Actions,
+Sin Streamlit. La API manda al momento la de solicitud de amistad y la de «fuisteis juntos» (esta, también Streamlit); obtener_datos/notificaciones.py (GitHub Actions,
 cada hora) manda las programadas: perfil a medias a las 24 h, recordatorio de los lunes y 2 semanas sin entrar.
 Los textos nunca llevan correos: de otras personas, solo nombre y @alias."""
 import logging
@@ -29,9 +29,18 @@ def aviso_config(faltan):
     return ("Te falta poco para empezar", f"Pimentón necesita que {frase}. ¡Es un momento!", "/ajustes")
 
 
+def _quien(nombre, alias):
+    return f"{nombre} (@{alias})" if nombre and alias else (f"@{alias}" if alias else (nombre or "Alguien"))
+
+
 def aviso_amistad(nombre, alias):
-    quien = f"{nombre} (@{alias})" if nombre and alias else (f"@{alias}" if alias else (nombre or "Alguien"))
-    return ("Nueva solicitud de amistad", f"{quien} quiere ser tu amigo en Usmea.", "/amigos")
+    return ("Nueva solicitud de amistad", f"{_quien(nombre, alias)} quiere ser tu amigo en Usmea.", "/amigos")
+
+
+def aviso_invitacion(nombre, alias, restaurante):
+    return ("Fuisteis juntos a comer",
+            f"{_quien(nombre, alias)} dice que fuisteis juntos a {restaurante or 'un restaurante'}. ¿Lo confirmas?",
+            "/notificaciones")
 
 
 AVISO_SEMANAL = ("Planifica tus comidas de esta semana",
@@ -119,3 +128,18 @@ def enviar(bd, avisos, sesion=requests):
                 log.warning("Expo rechazó un aviso: %s",
                             (ticket.get("details") or {}).get("error") or ticket.get("message"))
     return entregados
+
+
+def avisar_comensales(bd, de, para, restaurante_id):
+    """«Nombre (@alias) dice que fuisteis juntos a X»: a cada correo de `para` (invitados en la visita de `de`).
+    Nunca lanza: la visita y las invitaciones ya están guardadas, el aviso es un extra (API y Streamlit)."""
+    if not para:
+        return
+    try:
+        p = bd.perfil_de(de) or {}
+        maestro, _ = bd.restaurantes_por_ids([restaurante_id])
+        sitio = None if maestro.empty else maestro["Nombre"].iloc[0]
+        aviso = aviso_invitacion(p.get("nombre"), p.get("alias"), sitio)
+        enviar(bd, {correo: aviso for correo in para})
+    except Exception as e:   # noqa: BLE001 — Expo caído, 018_notificaciones.sql sin ejecutar...
+        log.warning("aviso de comensales sin mandar: %s", type(e).__name__)

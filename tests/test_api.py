@@ -90,7 +90,10 @@ class BDFalsa:
         self.borrar_invitacion(de, usuario, restaurante_id)
 
     def invitar_comensales(self, usuario, restaurante_id, amigos, fecha=None):
-        self.invitados += list(amigos)
+        self.invitados += [a for a in amigos if a not in self.invitados]
+
+    def invitados_de(self, usuario, restaurante_id):
+        return list(self.invitados)
 
     def borrar_usuario(self, usuario):
         self.borrado = usuario
@@ -429,6 +432,29 @@ def test_solo_se_invita_a_amigos_y_se_quita_de_la_eatlist(cliente):
     amigos.limpiar_cache()
     assert cliente.put("/visitas/1", json={"nota": 4, "con": ["otra"]}).json()["invitados"] == 1
     assert cliente.bd.invitados == [OTRA] and cliente.get("/eatlist").json()["restaurantes"] == []
+
+
+def test_invitar_a_un_amigo_le_avisa_una_vez_sin_correos(cliente, monkeypatch):
+    mandados = []
+    monkeypatch.setattr(principal.avisos, "enviar", lambda bd, avisos: mandados.append(avisos) or set(avisos))
+    cliente.bd.amistades[OTRA] = ("aceptada", False)
+    amigos.limpiar_cache()
+    cliente.put("/visitas/1", json={"nota": 4})                        # sin acompañantes: nada
+    cliente.put("/visitas/1", json={"nota": 4, "con": ["otra"]})
+    cliente.put("/visitas/1", json={"nota": 5, "con": ["otra"]})       # editar la visita no repite el aviso
+    assert len(mandados) == 1 and list(mandados[0]) == [OTRA]         # el correo solo como clave interna
+    titulo, cuerpo, ruta = mandados[0][OTRA]
+    assert "@yo" in cuerpo and "Casa Pepe" in cuerpo and ruta == "/notificaciones"
+    assert "@" not in cuerpo.replace("@yo", "")
+
+
+def test_si_expo_falla_la_visita_se_guarda_igual(cliente, monkeypatch):
+    def caido(bd, avisos):
+        raise RuntimeError("Expo caído")
+    monkeypatch.setattr(principal.avisos, "enviar", caido)
+    cliente.bd.amistades[OTRA] = ("aceptada", False)
+    amigos.limpiar_cache()
+    assert cliente.put("/visitas/1", json={"nota": 4, "con": ["otra"]}).json() == {"ok": True, "invitados": 1}
 
 
 def test_notificacion_aceptar(cliente):

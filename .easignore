@@ -3,6 +3,11 @@
 # compañía). Solo exclusiones: una lista blanca con «/*» + «!/movil/» dejó el paquete vacío (80 B) y la build falló.
 
 # --- lo que la app móvil no usa (solo necesita movil/) ---
+# Lanzar las builds con EAS_NO_VCS=1 y EAS_PROJECT_ROOT=.. (ver CLAUDE.md): con git, EAS mete el .git del clon, que trae
+# imagenes/ (1,4 GB) aunque la carpeta vaya vacía, y no hace caso de esta lista para .git. Sin git el paquete pesa ~2 MB.
+/.git/
+/.pytest_cache/
+/.devcontainer/
 /imagenes/
 /excels/
 /reels-out/

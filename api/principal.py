@@ -27,11 +27,12 @@ import streamlit  # noqa: E402,F401  (primero: configura su registro al cargarse
 logging.getLogger("streamlit.runtime.caching.cache_data_api").setLevel(logging.ERROR)
 from base import (ID_MAX, NO_SE_PUEDE, Id, _listas, _tokens, configuracion, limite, mi_lista,  # noqa: E402,F401
                   obtener_bd, obtener_cuentas, olvidar_lista, usuario_actual)
-from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request  # noqa: E402
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Path, Query, Request  # noqa: E402
 from fastapi.responses import HTMLResponse, JSONResponse  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 import amigos  # noqa: E402
+import avisos  # noqa: E402
 import datos  # noqa: E402
 import explorar  # noqa: E402
 import social  # noqa: E402
@@ -384,7 +385,8 @@ def mis_visitas(u=Depends(usuario_actual), bd=Depends(obtener_bd)):
 
 
 @app.put("/visitas/{restaurante_id}")
-def guardar_visita(restaurante_id: Id, v: Visita, u=Depends(usuario_actual), bd=Depends(obtener_bd)):
+def guardar_visita(restaurante_id: Id, v: Visita, tareas: BackgroundTasks, u=Depends(usuario_actual),
+                   bd=Depends(obtener_bd)):
     # los acompañantes, antes de guardar: si alguno no es tu amigo, no se guarda nada
     invitados = social.correos_de_amigos(bd, u["correo"], v.con)
     try:
@@ -393,7 +395,10 @@ def guardar_visita(restaurante_id: Id, v: Visita, u=Depends(usuario_actual), bd=
         raise HTTPException(400, str(e)) from e
     social.quitar_de_eatlist(bd, u["correo"], restaurante_id)   # ya has ido: deja de estar «por probar»
     if invitados:   # cada uno lo confirma en sus notificaciones; hasta entonces no le sale nada
+        ya_invitados = set(bd.invitados_de(u["correo"], restaurante_id))   # al editar la visita no se repite el aviso
         bd.invitar_comensales(u["correo"], restaurante_id, invitados, fecha=v.fecha)
+        tareas.add_task(avisos.avisar_comensales, bd, u["correo"], sorted(set(invitados) - ya_invitados),
+                        restaurante_id)
     amigos.limpiar_cache()
     return {"ok": True, "invitados": len(invitados)}
 
